@@ -3584,7 +3584,7 @@ const EL_CLE='sb_publishable_v74c0XS_0khld1xqfxpt8Q_BfGQ_H4H';
 const EL_LISTES=['personnel','interventions','besoins','compta','messages','factures','devis','documents','tresorerie',
   'vehiculeEntretiens','charges','piecesCaisse','courrier','clients','prestataires','fournisseurs','commandes',
   'stock','mouvementsStock','conges','avances','vehicules','contrats','decisions'];
-const EL_REGLAGES=['tauxMajoration','lienGroupe','cachetBulletin','budgetInterv','alertesMasquees'];
+const EL_REGLAGES=['tauxMajoration','lienGroupe','cachetBulletin','budgetInterv','alertesMasquees','cloture'];
 // les mises à jour ponctuelles des anciennes versions ne s'appliquent jamais aux données en ligne
 const EL_MARQUES=['ajoutFactureCoraf','ajoutDocs20261128','majPersonnel20261128','majSalaires20261128','majCharges20261128','majEntete20261128','majInternet20261129','majLienGroupe20261129','majBudgetDec20261129','majDocs20261130','majDocs20261130b','majDocs20261130c','majAnalyse20261130','majChauffeur20261130','majBail20261201','majBudget20261202','majImpots20261202','majDispo20261202','majDispo20261202b','majDispo20261202c','majDispo20261202d','majComptaFinale20261208','majInterv20261209','majImpotsPaie20261218','majRegul20261218','majImpotsQuatre20261218'];
 const elStable=v=>Array.isArray(v)?'['+v.map(elStable).join(',')+']'
@@ -3940,7 +3940,7 @@ traiter=function(id,action){
 
 <script>
 /* Mise à jour automatique : l'application compare sa version à celle de version.json publié avec elle */
-const GB_VERSION='47';
+const GB_VERSION='52';
 function gbBandeau(v){
   if(document.getElementById('gbMaj'))return;
   const b=document.createElement('div');b.id='gbMaj';
@@ -4318,7 +4318,9 @@ details.dash-pli[open]{padding-bottom:14px}
  .acc-titre{font-size:24px}
  #barreDossier{padding:8px 10px}
 }
-@media print{#barreDossier{display:none!important}}
+#fabDossiers{position:fixed;right:16px;bottom:18px;z-index:40;display:none;align-items:center;gap:8px;border:0;border-radius:999px;padding:14px 20px;font:inherit;font-weight:800;font-size:15px;color:#fff;background:linear-gradient(180deg,#f4b53a,#e09a1d);box-shadow:0 4px 0 #b87a12,0 8px 18px rgba(0,0,0,.28);cursor:pointer;min-height:52px}
+#fabDossiers:active{transform:translateY(3px);box-shadow:0 1px 0 #b87a12}
+@media print{#barreDossier,#fabDossiers{display:none!important}}
 </style>
 <script>
 /* ===== ACCUEIL EN DOSSIERS (v47) ===== */
@@ -4389,6 +4391,7 @@ function majBarreDossier(name){/* données retirées de la version équipe */}
   const main=document.querySelector('main');
   const s=document.createElement('section');s.className='page';s.id='page-accueil';s.innerHTML='<div id="accueilBody"></div>';
   main.insertBefore(s,main.firstChild);
+  const fb=document.createElement('button');fb.id='fabDossiers';fb.type='button';fb.innerHTML='📁 Dossiers';fb.onclick=()=>{ACC.dossier=null;showPage('accueil');window.scrollTo(0,0);};document.body.appendChild(fb);
   const nav=document.querySelector('nav.tabs-wrap'),bar=document.createElement('div');bar.id='barreDossier';
   nav.parentNode.insertBefore(bar,nav);
   // tableau de bord allégé : les détails sont repliés
@@ -4399,8 +4402,226 @@ function majBarreDossier(name){/* données retirées de la version équipe */}
   const di=document.getElementById('dashInterv');
   if(h3&&di){const dt=document.createElement('details');dt.className='dash-pli';dt.open=true;dt.innerHTML='<summary>Interventions en cours</summary>';h3.parentNode.insertBefore(dt,h3);h3.remove();dt.appendChild(di);}
   const pd=document.getElementById('page-dashboard');if(pd){const mk=()=>{const b=document.createElement('button');b.type='button';b.className='btn-dossiers';b.innerHTML='📁 Ouvrir les dossiers de l’entreprise';b.onclick=()=>{ACC.dossier=null;showPage('accueil');window.scrollTo(0,0);};return b;};const hd=pd.querySelector('.page-head');if(hd)hd.after(mk());else pd.insertBefore(mk(),pd.firstChild);pd.appendChild(mk());}
+  const lo=window.logout;window.logout=function(){lo();const f=document.getElementById('fabDossiers'),b=document.getElementById('barreDossier');if(f)f.style.display='none';if(b)b.style.display='none';};
   const ra=window.renderAll;window.renderAll=function(){ra();try{renderAccueil();}catch(e){}};
 })();
+</script>
+
+<style id="gbCartes">
+#tblDevis{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;overflow:visible!important}
+.lc{display:flex;flex-direction:column;gap:12px}
+.lc-i{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--sc,#c65a28);border-radius:14px;padding:14px 16px;box-shadow:0 2px 8px rgba(22,33,31,.06)}
+.lc-h{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+.lc-t{font-weight:700;font-size:16px;line-height:1.3}
+.lc-s{color:var(--muted);font-size:13.5px;margin-top:4px}
+.lc-m{text-align:right;flex:none}
+.lc-m b{display:block;font-size:20px;color:var(--orange,#c65a28);white-space:nowrap}
+.lc-b{display:inline-block;margin-top:6px;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;background:var(--sc,#c65a28)}
+.lc-d{margin-top:10px;border-top:1px dashed var(--line)}
+.lc-d summary{cursor:pointer;padding:10px 0;color:var(--muted);font-size:13.5px;font-weight:600;min-height:40px;display:flex;align-items:center}
+.lc-d .lc-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:8px}
+.lc-d .lc-g div{background:rgba(0,0,0,.03);border-radius:10px;padding:8px 12px;font-size:12.5px;color:var(--muted)}
+.lc-d .lc-g b{display:block;color:var(--ink);font-size:15px}
+.lc-n{background:#fff6e0;border-left:4px solid #eeb12a;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:8px}
+.lc-a{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.lc-a .btn{min-height:40px}
+@media(max-width:640px){.lc-h{flex-direction:column}.lc-m{text-align:left}.lc-a .btn{flex:1}}
+@media print{.lc-d{display:block}.lc-d>*{display:block}.lc-a{display:none}}
+</style>
+<script>
+/* ===== DEVIS EN CARTES (v48) ===== */
+function couleurStatut(s){return s==='Accepté'?'#3d8a4f':s==='Refusé'?'#c0392b':'#e08a1e';}
+window.renderDevis=function(){
+  const el=document.getElementById('tblDevis');if(!el)return;
+  const l=(DB.devis||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  if(!l.length){el.innerHTML='<div class="empty">Aucun devis enregistré.</div>';return;}
+  const tot=l.reduce((s,d)=>s+totauxDevis(d).total,0);
+  el.innerHTML='<p class="hint" style="margin:0 0 12px">'+l.length+' devis · total '+fmt(tot)+'</p><div class="lc">'+l.map(d=>{
+    const t=totauxDevis(d),id=esc(d.id),c=couleurStatut(d.statut);
+    return '<div class="lc-i" style="--sc:'+c+'"><div class="lc-h"><div><div class="lc-t">'+esc(d.objet||'Devis')+'</div><div class="lc-s">'+esc(d.client||'')+' · '+esc(dfr(d.date))+(d.numero?' · N° '+esc(d.numero):'')+'</div></div>'
+     +'<div class="lc-m"><b>'+fmt(t.total)+'</b><span class="lc-b">'+esc(d.statut||'À valider')+'</span></div></div>'
+     +'<details class="lc-d"><summary>Voir le détail</summary>'+(d.note?'<div class="lc-n">'+esc(d.note)+'</div>':'')
+     +'<div class="lc-g"><div>Fournitures<b>'+fmt(t.four)+'</b></div><div>Main-d’œuvre<b>'+fmt(t.mo)+'</b></div><div>Total<b>'+fmt(t.total)+'</b></div></div></details>'
+     +'<div class="lc-a"><button class="btn small" onclick="openDevisModal(\''+id+'\')">✎ Modifier</button><button class="btn small" onclick="imprimerDevis(\''+id+'\')">🖶 Imprimer</button><button class="btn small danger" onclick="delDevis(\''+id+'\')" aria-label="Supprimer">🗑</button></div></div>';
+  }).join('')+'</div>';
+};
+</script>
+
+<style id="gbCartes2">
+.lc-wrap{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;overflow:visible!important}
+.lc-tot{background:var(--dark);color:#fff;border-radius:12px;padding:12px 16px;font-weight:700;display:flex;gap:14px;justify-content:space-between;flex-wrap:wrap}
+.lc-i[onclick],.lc-i.cl{cursor:pointer}
+.lc.dense .lc-i{padding:10px 14px}
+.lc.dense .lc-t{font-size:15px}
+.lc-m .lc-st{display:block;margin-top:6px;font-size:13px}
+.lc.dense .lc-t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.lc-v{margin-top:8px;color:var(--muted);font-size:13px}
+</style>
+<script>
+/* ===== TOUTES LES LISTES EN CARTES COMPACTES (v49) ===== */
+const CARTES={
+ tblEmployes:{t:0,s:[1,2],m:4,st:5,dense:1},tblDirection:{t:0,s:[1,2],st:3,dense:1},tblAnciens:{t:0,s:[1,2],st:3,dense:1},
+ tblInterv:{t:3,s:[0,1,2],st:8,dense:1},tblBesoins:{t:0,s:[1,4],m:3,st:5},tblPaie:{t:0,m:4,st:5},
+ tblCompta:{t:1,s:[0,2],m:3,dense:1},tblFactures:{t:2,s:[0,1],m:4,st:5},tblPieces:{t:2,s:[0,1,3],m:4,st:5},
+ tblHisto:{t:2,s:[0,1],dense:1},tblDocs:{t:0,s:[1],st:4,dense:1},arTable:{t:1,s:[0,2],st:6,dense:1},
+ 'reg-parc':{t:1,s:[0,2]},'reg-juridique':{t:5,s:[4,1,0],st:6},tblMarges:{t:0,m:5},tblVeh:{t:1,s:[0,3],m:2},tblTreso:{t:1,s:[0],m:2}
+};
+function couleurTexte(s){s=(s||'').toLowerCase();
+  if(/refus|expir|éch[uû]|retard|impay|dépass|non pay|manqu|urgent|à renouveler|dépassé/.test(s))return '#c0392b';
+  if(/pay[ée]|accept|valid[ée]|à jour|clôtur|termin|actif|conforme|ok\b|rempli|factur|archiv/.test(s)&&!/non |à valider|à /.test(s.replace(/à jour/,'')))return '#3d8a4f';
+  return '#e08a1e';}
+function aInteractif(td){return !!td.querySelector('button,a,input,select,textarea');}
+function convertirTable(id,cfg){
+  const c=document.getElementById(id);if(!c)return;
+  const t=c.querySelector('table');if(!t||t.closest('.lc'))return;
+  const H=[...t.querySelectorAll('thead th')].map(h=>h.textContent.trim());
+  if(!H.length)return;
+  const rows=[...t.querySelectorAll('tbody tr')],foot=[...t.querySelectorAll('tfoot tr')];
+  const out=document.createElement('div');out.className='lc'+(cfg.dense?' dense':'');
+  const txt=td=>td?td.innerHTML.trim():'';
+  const vide=td=>!td||(/^[—–-]?$/.test(td.textContent.trim())&&!td.querySelector('img,button,a,input,select'));
+  const mkTot=tr=>{const d=document.createElement('div');d.className='lc-tot';d.innerHTML=[...tr.children].filter(x=>x.textContent.trim()).map(x=>'<span>'+x.innerHTML+'</span>').join('');return d;};
+  rows.forEach(tr=>{
+    const tds=[...tr.children];
+    if(tds.length!==H.length&&!(tds.length===H.length+1)||tds.length<2||tds.some(x=>x.colSpan>1)){if(tr.textContent.trim())out.appendChild(mkTot(tr));return;}
+    const used=new Set(),part=(i)=>{if(i==null||i<0||i>=tds.length)return null;used.add(i);return tds[i];};
+    const tT=part(cfg.t),subs=(cfg.s||[]).map(part).filter(x=>x&&!vide(x)&&!aInteractif(x));
+    const tM=part(cfg.m),tS=part(cfg.st);
+    const acts=[];tds.forEach((td,i)=>{if(used.has(i))return;if(aInteractif(td)&&(i>=H.length||!H[i]||/^$/.test(H[i])||td.querySelectorAll('button').length)){acts.push(td);used.add(i);}});
+    if(tM&&aInteractif(tM))acts.push(tM);
+    const det=[];tds.forEach((td,i)=>{if(used.has(i)||vide(td))return;det.push([H[i]||'',td]);});
+    const stTxt=tS?tS.textContent.trim():'';const col=stTxt?couleurTexte(stTxt):'var(--dc,#c65a28)';
+    const d=document.createElement('div');d.className='lc-i';d.style.setProperty('--sc',col);
+    if(tr.getAttribute('onclick')){d.setAttribute('onclick',tr.getAttribute('onclick'));d.classList.add('cl');}
+    let h='<div class="lc-h"><div><div class="lc-t">'+(tT?txt(tT):'')+'</div>'+(subs.length?'<div class="lc-s">'+subs.map(x=>x.innerHTML.trim()).join(' · ')+'</div>':'')+'</div>';
+    const mm=(tM&&!aInteractif(tM)?'<b>'+txt(tM)+'</b>':'')+(tS?(aInteractif(tS)?'<span class="lc-st">'+txt(tS)+'</span>':(stTxt?(tS.children.length?'<span class="lc-st">'+tS.innerHTML.trim()+'</span>':'<span class="lc-b">'+tS.innerHTML.trim()+'</span>'):'')):'');
+    if(mm)h+='<div class="lc-m">'+mm+'</div>';h+='</div>';
+    if(det.length)h+='<details class="lc-d"><summary>Voir le détail</summary><div class="lc-g">'+det.map(x=>'<div>'+esc(x[0])+'<b style="font-size:14px;font-weight:600">'+x[1].innerHTML.trim()+'</b></div>').join('')+'</div></details>';
+    if(acts.length)h+='<div class="lc-a">'+acts.map(a=>a.innerHTML.trim()).join('')+'</div>';
+    d.innerHTML=h;out.appendChild(d);
+  });
+  foot.forEach(tr=>{if(tr.textContent.trim())out.appendChild(mkTot(tr));});
+  if(!rows.length&&!foot.length)return;
+  const w=t.closest('.table-scroll,.card');if(w&&c.contains(w)||w===c)w.classList.add('lc-wrap');else c.classList.add('lc-wrap');
+  t.replaceWith(out);
+}
+let _cT=0;
+function convertirToutes(){_cT=0;try{for(const id in CARTES)convertirTable(id,CARTES[id]);}catch(e){console.error(e);}}
+(function(){
+  const m=document.querySelector('main');
+  new MutationObserver(()=>{if(_cT)return;_cT=requestAnimationFrame(convertirToutes);}).observe(m,{childList:true,subtree:true});
+  const ra=window.renderAll;window.renderAll=function(){ra();convertirToutes();};
+  window.addEventListener('beforeprint',()=>document.querySelectorAll('.lc-d').forEach(d=>d.open=true));
+})();
+</script>
+
+<script>
+/* ===== DOSSIER DU CABINET COMPTABLE (v51) ===== */
+GROUPES[1].push('cabinet');SOUS_NOM.cabinet='Dossier du cabinet';NOM_PAGE.cabinet='Dossier du cabinet';
+ROLE_PAGES.bureau.push('cabinet');
+DOSSIERS.find(d=>d.id==='compta').pages.push('cabinet');
+let CAB_AN=String(new Date().getFullYear());
+function cabAnnees(){const s=new Set([String(new Date().getFullYear())]);(DB.compta||[]).forEach(o=>{if(o.date)s.add(o.date.slice(0,4));});return [...s].sort().reverse();}
+function cabDonnees(an){
+  const Y=sorties(an),mois=[];
+  for(let m=1;m<=12;m++){const mk=an+'-'+String(m).padStart(2,'0');const S=sorties(mk);mois.push({mk,nom:MOIS[m-1],t:S.t,total:S.total});}
+  const sans={};let ts=0;for(const k of Object.keys(CATS)){const v=Y.t[k]-mois.reduce((s,x)=>s+x.t[k],0);sans[k]=v;ts+=v;}
+  const emp={};
+  for(const mk of Object.keys(DB.paie||{}).filter(k=>k.startsWith(an))){for(const[id,e]of Object.entries(DB.paie[mk])){if(!e.paye)continue;const p=DB.personnel.find(x=>x.id===id);if(!p)continue;const net=calcPaie(p,paieEntry(mk,id),mk).net;(emp[id]=emp[id]||{nom:empName(id),n:0,total:0});emp[id].n++;emp[id].total+=net;}}
+  const ops=(DB.compta||[]).filter(o=>o.type==='depense'&&(o.date||'').startsWith(an)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const sansDate=ops.filter(o=>o.sansDate);
+  const docs=(DB.documents||[]).filter(d=>d.expiration).map(d=>({nom:d.nom,exp:d.expiration,echu:d.expiration<ajd()}));
+  const points=[];
+  const np=moisNonPayes(an);if(np.length)points.push('Salaires non enregistrés comme payés : '+np.join(', ')+'.');
+  if(sansDate.length)points.push(sansDate.length+' dépense(s) sans date de paiement connue, pour '+fmt(somme(sansDate.map(o=>o.montant)))+' : comptées dans l’année mais pas dans un mois.');
+  const echus=docs.filter(d=>d.echu);if(echus.length)points.push(echus.length+' document(s) officiel(s) échu(s) : '+echus.map(d=>d.nom).join(' ; ')+'.');
+  const nonCat=ops.filter(o=>catDe(o)==='autre');if(nonCat.length)points.push(nonCat.length+' dépense(s) classée(s) « Prestations, mission, autres » : à vérifier avec le cabinet.');
+  return{Y,mois,sans,ts,emp:Object.values(emp),ops,sansDate,docs,points};
+}
+function renderCabinet(){
+  const el=document.getElementById('cabBody');if(!el||!currentUser||!canSee('cabinet'))return;
+  const an=CAB_AN,D=cabDonnees(an);
+  el.innerHTML='<div class="field" style="max-width:220px"><label>Exercice</label><select onchange="CAB_AN=this.value;renderCabinet()">'+cabAnnees().map(a=>'<option '+(a===an?'selected':'')+'>'+a+'</option>').join('')+'</select></div>'
+   +'<div class="tuiles">'+Object.keys(CATS).map(k=>'<div class="tuile"><span>'+CATS[k][0]+'</span><b>'+fmt(D.Y.t[k])+'</b></div>').join('')+'<div class="tuile"><span>Total des sorties '+an+'</span><b>'+fmt(D.Y.total)+'</b></div></div>'
+   +(D.points.length?'<div class="card" style="margin:14px 0"><b>À vérifier avant de remettre le dossier</b><ul style="margin:8px 0 0 18px">'+D.points.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul></div>':'<div class="card" style="margin:14px 0">Aucun point en suspens détecté.</div>')
+   +'<div class="lc-a" style="margin:14px 0"><button class="btn-dossiers" style="margin:0" onclick="cabDossier()">🗂 Ouvrir le dossier complet (imprimer ou PDF)</button></div>'
+   +'<div class="lc-a"><button class="btn" onclick="cabCSV()">⬇ Télécharger pour Excel (CSV)</button></div>'
+   +'<p class="hint" style="margin-top:14px">Le dossier contient : récapitulatif par catégorie, tableau mois par mois, salaires payés par employé, détail de toutes les dépenses, documents officiels et points à vérifier. Il ne contient que les sorties d’argent. À faire valider par le cabinet comptable.</p>';
+}
+function cabDossier(){
+  const an=CAB_AN,D=cabDonnees(an),K=Object.keys(CATS);
+  const th=l=>'<tr>'+l.map(x=>'<th>'+x+'</th>').join('')+'</tr>',td=(l,r)=>'<tr>'+l.map((x,i)=>'<td'+(i>0&&r?' style="text-align:right;white-space:nowrap;font-size:12.5px"':'')+'>'+x+'</td>').join('')+'</tr>';
+  const rec='<table class="bul-paie mod">'+th(['Catégorie','Montant'])+K.map(k=>td([CATS[k][0],fmt(D.Y.t[k])],1)).join('')+td(['<b>Total des sorties</b>','<b>'+fmt(D.Y.total)+'</b>'],1)+'</table>';
+  const mois='<table class="bul-paie mod">'+th(['Mois',...K.map(k=>CATS[k][1]&&CATS[k][0]),'Total'])+D.mois.filter(m=>m.total).map(m=>td([m.nom,...K.map(k=>m.t[k]?nbd(m.t[k]):'—'),'<b>'+nbd(m.total)+'</b>'],1)).join('')+(D.ts?td(['Sans date de paiement',...K.map(k=>D.sans[k]?nbd(D.sans[k]):'—'),'<b>'+nbd(D.ts)+'</b>'],1):'')+td(['<b>Total '+an+'</b>',...K.map(k=>'<b>'+nbd(D.Y.t[k])+'</b>'),'<b>'+nbd(D.Y.total)+'</b>'],1)+'</table>';
+  const sal='<table class="bul-paie mod">'+th(['Employé','Mois payés','Net payé'])+D.emp.map(e=>td([esc(e.nom),e.n,fmt(e.total)],1)).join('')+td(['<b>Total</b>','',fmt(D.Y.t.sal)],1)+'</table>';
+  const det='<table class="bul-paie mod">'+th(['Date','Libellé','Catégorie','Montant'])+D.ops.map(o=>td([o.sansDate?'sans date':esc(dfr(o.date)),esc(o.lib||''),CATS[catDe(o)][0],fmt(o.montant)],0)).join('')+'</table>';
+  const doc='<table class="bul-paie mod">'+th(['Document','Échéance','État'])+D.docs.map(d=>td([esc(d.nom),esc(dfr(d.exp)),d.echu?'Échu':'Valide'],0)).join('')+'</table>';
+  ouvrirVue(docEntete('DOSSIER POUR LE CABINET COMPTABLE — EXERCICE '+an)+'<p>Édité le '+dfr(ajd())+'. Sorties d’argent uniquement. Document établi d’après les données de l’application, à faire valider par le cabinet.</p>'
+   +'<h4 style="margin:18px 0 6px">1. Récapitulatif par catégorie</h4>'+rec+'<h4 style="margin:18px 0 6px">2. Mois par mois</h4>'+mois+'<h4 style="margin:18px 0 6px">3. Salaires payés par employé</h4>'+sal
+   +'<h4 style="margin:18px 0 6px">4. Détail des dépenses (hors salaires)</h4>'+det+'<h4 style="margin:18px 0 6px">5. Documents officiels</h4>'+doc
+   +'<h4 style="margin:18px 0 6px">6. Points à vérifier</h4>'+(D.points.length?'<ul>'+D.points.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>':'<p>Aucun point en suspens détecté.</p>'));
+}
+function cabCSV(){
+  const an=CAB_AN,D=cabDonnees(an);
+  const rows=[['Date','Libellé','Catégorie','Montant (FCFA)','Date connue'],...D.ops.map(o=>[o.sansDate?'':o.date,o.lib||'',CATS[catDe(o)][0],+o.montant||0,o.sansDate?'non':'oui']),...D.emp.map(e=>['','Salaires nets payés : '+e.nom+' ('+e.n+' mois)','Salaires',Math.round(e.total),'oui'])];
+  const csv='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='GBEAG-sorties-'+an+'.csv';a.click();
+}
+(function(){
+  const main=document.querySelector('main'),s=document.createElement('section');s.className='page';s.id='page-cabinet';
+  s.innerHTML='<div class="page-head"><h2>Dossier du cabinet comptable</h2></div><div id="cabBody"></div>';
+  main.appendChild(s);
+  const ra=window.renderAll;window.renderAll=function(){ra();try{renderCabinet();}catch(e){}};
+})();
+</script>
+
+<script>
+/* ===== CLÔTURE AUTOMATIQUE DE L'EXERCICE (v52) ===== */
+function cloEtat(){const c=DB.cloture&&typeof DB.cloture==='object'?DB.cloture:{};return Object.assign({exercice:'2026',date:'2026-12-31',auto:true,verrouille:false},c);}
+function stab(o){if(Array.isArray(o))return '['+o.map(stab).join(',')+']';if(o&&typeof o==='object'){const k=Object.keys(o).filter(x=>o[x]!==undefined).sort();return '{'+k.map(x=>JSON.stringify(x)+':'+stab(o[x])).join(',')+'}';}return JSON.stringify(o===undefined?null:o);}
+function cloPartie(an){
+  const compta=(DB.compta||[]).filter(o=>o.type==='depense'&&String(o.date||'').startsWith(an)).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+  const paie={};for(const mk of Object.keys(DB.paie||{}).filter(k=>k.startsWith(an))){const m={};for(const[id,e]of Object.entries(DB.paie[mk]||{})){if(e&&typeof e==='object'&&Object.keys(e).length)m[id]=e;}if(Object.keys(m).length)paie[mk]=m;}
+  return{compta,paie};
+}
+function cloVerrouiller(manuel){
+  const c=cloEtat();if(c.verrouille)return;
+  c.copie=stab(cloPartie(c.exercice));c.verrouille=true;c.le=ajd();c.total=sorties(c.exercice).total;c.manuel=!!manuel;
+  DB.cloture=c;saveDB();
+}
+function cloRouvrir(){const c=cloEtat();DB.cloture={exercice:c.exercice,date:c.date,auto:false,verrouille:false,copie:null,rouvert:ajd()};saveDB();renderAll();}
+let _cloMsg=0;
+function cloGarde(){
+  const c=cloEtat();if(!c.verrouille||!c.copie)return;
+  const an=c.exercice;if(stab(cloPartie(an))===c.copie)return;
+  const cp=JSON.parse(c.copie),ids=new Set(cp.compta.map(x=>x.id));
+  DB.compta=(DB.compta||[]).filter(o=>!ids.has(o.id)&&!(o.type==='depense'&&String(o.date||'').startsWith(an))).concat(cp.compta);
+  for(const mk of Object.keys(DB.paie||{}).filter(k=>k.startsWith(an)))delete DB.paie[mk];
+  for(const mk of Object.keys(cp.paie))DB.paie[mk]=cp.paie[mk];
+  try{closeModal();}catch(e){}
+  setTimeout(()=>{if(Date.now()-_cloMsg>1500){_cloMsg=Date.now();alert('Exercice '+an+' clôturé : cette modification a été annulée.\n\nPour corriger une écriture de '+an+', l’administrateur peut rouvrir l’exercice (dossier Comptabilité, Dossier du cabinet).');}try{renderAll();}catch(e){}},0);
+}
+(function(){
+  const sd=window.saveDB;window.saveDB=function(){try{cloGarde();}catch(e){console.error(e);}return sd.apply(this,arguments);};
+  const al=window.alertes;
+  window.alertes=function(){const a=al();try{const c=cloEtat();
+    if(!c.verrouille&&c.auto!==false){const j=Math.round((new Date(c.date+'T00:00:00')-new Date(ajd()+'T00:00:00'))/864e5);
+      if(j>=0&&j<=8)a.push({g:1,t:'Clôture de l’exercice '+c.exercice+' le '+dfr(c.date),s:j===0?'aujourd’hui : la comptabilité va être bloquée':'dans '+j+' jour(s) : saisissez toutes les dépenses et salaires restants',page:'cabinet',k:'clo-prev'});}
+    if(c.verrouille&&c.le){const j=Math.round((new Date(ajd()+'T00:00:00')-new Date(c.le+'T00:00:00'))/864e5);if(j<=14)a.push({g:1,t:'Exercice '+c.exercice+' clôturé le '+dfr(c.le),s:'la comptabilité '+c.exercice+' est bloquée',page:'cabinet',k:'clo-fait'});}
+  }catch(e){}return a.sort((x,y)=>x.g-y.g);};
+  const rc=window.renderCabinet;
+  window.renderCabinet=function(){rc();try{
+    const el=document.getElementById('cabBody');if(!el||!canSee('cabinet'))return;
+    const c=cloEtat(),adm=direction();
+    const j=Math.round((new Date(c.date+'T00:00:00')-new Date(ajd()+'T00:00:00'))/864e5);
+    let h='<div class="card" style="margin:0 0 16px;border-left:6px solid '+(c.verrouille?'#3d8a4f':'#e08a1e')+'"><b>Clôture de l’exercice '+c.exercice+'</b>';
+    if(c.verrouille)h+='<p style="margin:8px 0">🔒 <b>Clôturé le '+dfr(c.le)+'</b>'+(c.manuel?' (à la main)':' (automatiquement)')+'. Total des sorties : '+fmt(c.total)+'. Les dépenses et salaires de '+c.exercice+' ne peuvent plus être ajoutés, modifiés ni supprimés. Les écritures de '+(+c.exercice+1)+' restent libres.</p>'+(adm?'<button class="btn" onclick="if(prompt(\'Pour rouvrir l’exercice '+c.exercice+', tapez ROUVRIR\')===\'ROUVRIR\')cloRouvrir()">🔓 Rouvrir l’exercice</button>':'');
+    else{h+='<p style="margin:8px 0">'+(c.auto===false?'La clôture automatique est désactivée.':'🕒 Clôture automatique le <b>'+dfr(c.date)+'</b>'+(j>0?' (dans '+j+' jour(s))':j===0?' (aujourd’hui)':'')+' : la comptabilité '+c.exercice+' sera alors bloquée la première fois que la direction ouvre l’application. Jusque-là, vous pouvez encore tout saisir.')+'</p>';
+      if(adm)h+='<div class="lc-a"><label style="display:flex;gap:8px;align-items:center">Date de clôture <input type="date" id="cloDate" value="'+c.date+'"></label><button class="btn" onclick="cloDate()">Enregistrer la date</button><button class="btn danger" onclick="if(confirm(\'Clôturer maintenant l’exercice '+c.exercice+' ? La comptabilité '+c.exercice+' sera bloquée.\'))cloVerrouiller(true),renderAll()">🔒 Clôturer maintenant</button></div>';}
+    el.insertAdjacentHTML('afterbegin',h+'</div>');}catch(e){console.error(e);}};
+  const ra=window.renderAll;window.renderAll=function(){ra();try{const c=cloEtat();if(direction()&&!c.verrouille&&c.auto!==false&&ajd()>=c.date){cloVerrouiller(false);ra();}}catch(e){console.error(e);}};
+})();
+function cloDate(){const v=document.getElementById('cloDate').value;if(!v)return;const c=cloEtat();DB.cloture=Object.assign({},c,{date:v,auto:true,verrouille:false});saveDB();renderAll();}
 </script>
 
 </body></html>
