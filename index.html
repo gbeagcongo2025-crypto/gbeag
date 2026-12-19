@@ -770,6 +770,24 @@ Statut : Terminée</div>
   <p class="hint intro" id="docResume"></p><div class="card table-scroll" id="tblDocs"></div>
 </section>
 
+<section class="page" id="page-archives">
+  <div class="page-head"><h2>Archives</h2><div class="page-actions">
+    <button class="btn primary" onclick="openArchive()">+ Archiver un document</button>
+    <button class="btn" onclick="archClasserAuto()">Classer automatiquement</button>
+    <button class="btn" onclick="archCSV()">⬇ Index (Excel)</button>
+    <button class="btn" onclick="archIndex()">🖶 Imprimer l'index</button></div></div>
+  <p class="hint intro" id="arResume"></p>
+  <div id="arClasses" class="ar-classes"></div>
+  <div class="ar-filtres card">
+    <input id="arQ" placeholder="Rechercher (nom, référence, mot-clé, emplacement)…" oninput="renderArchives()">
+    <select id="arAn" onchange="renderArchives()"></select>
+    <select id="arSite" onchange="renderArchives()"><option value="">Tous les sites</option><option>Brazzaville</option><option>Pointe-Noire</option></select>
+    <select id="arEtat" onchange="renderArchives()"><option value="">Tous les états</option><option value="classe">Classés</option><option value="aclasser">À classer</option><option value="echu">Échus</option><option value="exp">Expirant sous 60 jours</option></select>
+  </div>
+  <div class="card table-scroll" id="arTable"></div>
+  <p class="hint" style="margin-top:10px">Les durées de conservation sont indicatives (pièces comptables : 10 ans, règle OHADA). Faites-les valider par le cabinet comptable avant toute destruction de pièces.</p>
+</section>
+
 <!-- ===== PARTAGER ===== -->
 <section class="page active" id="page-partager">
   <div class="page-head"><h2>Partage et sauvegarde</h2></div>
@@ -1329,7 +1347,7 @@ function logoSVG(px){
 const estDirection=g=>g==='bureau'||g==='pdg';
 const ROLE_LABEL={pdg:'PDG',bureau:'Admin',superviseur:'Superviseur',secretaire:'Secrétaire',consultant:'Consultant',chauffeur:'Chauffeur',ouvrier:'Ouvrier'};
 const ROLE_PAGES={
-  bureau:['dashboard','personnel','interventions','besoins','messagerie','etat','paie','compta','factures','pieces','historique','rapports','partager','devis','modeles','tresorerie','vehicule','societe','documents'],
+  bureau:['dashboard','archives','personnel','interventions','besoins','messagerie','etat','paie','compta','factures','pieces','historique','rapports','partager','devis','modeles','tresorerie','vehicule','societe','documents'],
   superviseur:['dashboard','personnel','interventions','besoins','modeles','rapports','messagerie'],
   secretaire:['dashboard','personnel','interventions','besoins','modeles','messagerie'],
   consultant:['dashboard','interventions','rapports','messagerie'],
@@ -1380,8 +1398,8 @@ function logout(){closeBulletin();currentUser=null;renderSignature();document.ge
 document.getElementById('tabsBar').addEventListener('click',e=>{
   const t=e.target.closest('.tab'); if(t) showPage(groupeDe(t.dataset.page).find(canSee));
 });
-const GROUPES=[['interventions','besoins','devis','modeles'],['etat','compta','paie','factures','pieces','tresorerie','vehicule'],['rapports','historique'],['societe','documents','partager']];
-const SOUS_NOM={interventions:'Interventions',besoins:'Besoins ponctuels',etat:'État de fin de mois',compta:'Dépenses',paie:'Salaires',factures:'Factures',pieces:'Pièces de caisse',rapports:'Rapports',historique:'Historique',devis:'Devis',modeles:'Modèles',tresorerie:'Sous-compte',vehicule:'Véhicule',societe:'Fiche société',documents:'Documents',partager:'Partage & sauvegarde'};
+const GROUPES=[['interventions','besoins','devis','modeles'],['etat','compta','paie','factures','pieces','tresorerie','vehicule'],['rapports','historique'],['societe','documents','archives','partager']];
+const SOUS_NOM={archives:'Archives',interventions:'Interventions',besoins:'Besoins ponctuels',etat:'État de fin de mois',compta:'Dépenses',paie:'Salaires',factures:'Factures',pieces:'Pièces de caisse',rapports:'Rapports',historique:'Historique',devis:'Devis',modeles:'Modèles',tresorerie:'Sous-compte',vehicule:'Véhicule',societe:'Fiche société',documents:'Documents',partager:'Partage & sauvegarde'};
 const groupeDe=p=>GROUPES.find(g=>g.includes(p))||[p];
 function renderSousNav(name){
   const l=groupeDe(name).filter(canSee), el=document.getElementById('subNav');
@@ -1392,6 +1410,7 @@ function showPage(name){
   if(currentUser&&!canSee(name))name='dashboard';
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',groupeDe(name).includes(t.dataset.page)));
   renderSousNav(name);
+  try{majBarreDossier(name);}catch(e){}
   renderSignature();
   renderLiaisons();
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));
@@ -3921,7 +3940,7 @@ traiter=function(id,action){
 
 <script>
 /* Mise à jour automatique : l'application compare sa version à celle de version.json publié avec elle */
-const GB_VERSION='45';
+const GB_VERSION='47';
 function gbBandeau(v){
   if(document.getElementById('gbMaj'))return;
   const b=document.createElement('div');b.id='gbMaj';
@@ -4137,6 +4156,251 @@ function badgesService(sel){
   <div class="bg-wrap">${l.map(p=>`<div class="bg-row">${recto(p)}${verso}</div>`).join('')}</div>`;
   document.body.classList.add('bulletin-open');window.scrollTo(0,0);
 }
+</script>
+
+<style id="gbArchives">
+.ar-classes{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+.ar-cl{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer;text-align:left;line-height:1.25}
+.ar-cl b{display:block;font-size:13px;color:var(--muted);font-weight:600}
+.ar-cl.on{border-color:#16211f;box-shadow:inset 0 0 0 1px #16211f;background:var(--cream2)}
+.ar-cl .n{float:right;margin-left:12px;font-weight:700}
+.ar-filtres{display:flex;gap:10px;flex-wrap:wrap;padding:12px;margin-bottom:12px}
+.ar-filtres input{flex:2 1 260px}.ar-filtres select{flex:1 1 150px}
+.ar-ref{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;white-space:nowrap}
+@media screen and (max-width:640px){.ar-cl{flex:1 1 calc(50% - 8px)}}
+</style>
+<script>
+const AR_CLASSES={
+ A:['Administratif et juridique','statuts, RCCM, NIU, agréments, autorisations',null],
+ B:['Fiscal','impôts, patente, TOL, avis, quittances',10],
+ C:['Social','CNSS, quitus, déclarations de salaires',10],
+ D:['Comptabilité et banque','relevés, reçus, factures fournisseurs, pièces de caisse',10],
+ E:['Contrats, baux et assurances','baux, contrats, polices',5],
+ F:['Clients, devis et interventions','devis, rapports, factures clients, fiches de validation',10],
+ G:['Personnel','contrats de travail, dossiers, bulletins',5],
+ H:['Véhicules et matériel','cartes grises, assurances, entretiens, factures',5],
+ I:['Courrier','courrier reçu et envoyé',5],
+ J:['Divers','autres documents',5]};
+const AR_DEVINE=[[/\brccm\b|\bniu\b|statuts?\b|agr[ée]ment|autorisation|immatriculation|\bregistre\b|faillite|pi[èe]ce d.identit[ée]/i,'A'],[/imp[oô]ts?\b|patente|\btol\b|liquidation|\bamr\b|p[ée]nalit|fiscal|imposition|taxe|d[ée]charge|redevance/i,'B'],[/cnss|quitus|\bdas\b|caisse nationale/i,'C'],[/\bbail\b|contrat|assurance|police|\barc\b/i,'E'],[/bsca|\buba\b|banc|virement|versement|relev[ée]|re[cç]u|caisse|facture|bon de sortie|sortie de fonds/i,'D'],[/devis|rapport|intervention|validation|client/i,'F'],[/salari|bulletin|embauche|personnel|\bcv\b/i,'G'],[/carte grise|v[ée]hicule|vignette|entretien|camion|moto|voiture/i,'H'],[/courrier|lettre/i,'I']];
+const arEstDocArchive=d=>!!d.classe;
+function arDevine(d){for(const t of [d.nom||'',[d.nom,d.ref,d.note].join(' ')])for(const[re,c]of AR_DEVINE)if(re.test(t))return c;return null;}
+function arAnnee(d){return (d.date||d.dateArchivage||'').slice(0,4)||'';}
+function arNouvelleRef(classe,an){
+  const an4=an||ajd().slice(0,4),pre='ARC-'+an4+'-'+classe+'-';
+  let max=0;for(const x of DB.documents||[]){if(x.refArchive&&x.refArchive.startsWith(pre))max=Math.max(max,+x.refArchive.slice(pre.length)||0);}
+  return pre+String(max+1).padStart(3,'0');
+}
+function arConservation(d){
+  if(!d.classe)return'';const an=AR_CLASSES[d.classe]?AR_CLASSES[d.classe][2]:null;
+  if(an===null)return'Permanente';const a=+arAnnee(d)||+ajd().slice(0,4);return 'Jusqu\'à fin '+(a+an);
+}
+let arFiltreClasse='';
+function arListe(){
+  const q=(document.getElementById('arQ')||{value:''}).value.trim().toLowerCase();
+  const an=(document.getElementById('arAn')||{value:''}).value, site=(document.getElementById('arSite')||{value:''}).value, et=(document.getElementById('arEtat')||{value:''}).value;
+  return (DB.documents||[]).filter(d=>{
+    if(arFiltreClasse==='!'){if(d.classe)return false;}else if(arFiltreClasse&&d.classe!==arFiltreClasse)return false;
+    if(an&&arAnnee(d)!==an)return false;
+    if(site&&(d.site||'')!==site)return false;
+    if(et==='classe'&&!d.classe)return false;
+    if(et==='aclasser'&&d.classe)return false;
+    const e=etatDoc(d)[0];
+    if(et==='echu'&&e!==0)return false;
+    if(et==='exp'&&e!==1)return false;
+    if(q&&![d.nom,d.ref,d.refArchive,d.tags,d.emplacement,d.sous,d.note].join(' ').toLowerCase().includes(q))return false;
+    return true;}).sort((a,b)=>(a.classe||'~').localeCompare(b.classe||'~')||(b.date||'').localeCompare(a.date||''));
+}
+function renderArchives(){
+  const z=document.getElementById('arTable');if(!z)return;
+  const tous=DB.documents||[];
+  const nCl=k=>tous.filter(d=>d.classe===k).length, nAC=tous.filter(d=>!d.classe).length;
+  const ech=tous.filter(d=>etatDoc(d)[0]===0).length;
+  document.getElementById('arResume').innerHTML=`<b>${tous.length}</b> document(s) · <b>${tous.length-nAC}</b> classé(s) · <b>${nAC}</b> à classer · <b>${ech}</b> échu(s). Chaque document classé reçoit une référence d'archive (ARC-année-classe-numéro) et un emplacement.`;
+  document.getElementById('arClasses').innerHTML=`<button class="ar-cl ${arFiltreClasse===''?'on':''}" onclick="arFiltre('')"><span class="n">${tous.length}</span><b>Tout</b>Toutes les classes</button>`+Object.entries(AR_CLASSES).map(([k,v])=>`<button class="ar-cl ${arFiltreClasse===k?'on':''}" onclick="arFiltre('${k}')"><span class="n">${nCl(k)}</span><b>Classe ${k}</b>${esc(v[0])}</button>`).join('')+`<button class="ar-cl ${arFiltreClasse==='!'?'on':''}" onclick="arFiltre('!')"><span class="n">${nAC}</span><b>À classer</b>Sans classe</button>`;
+  const sel=document.getElementById('arAn');const cur=sel.value;const ans=[...new Set(tous.map(arAnnee).filter(Boolean))].sort().reverse();
+  sel.innerHTML='<option value="">Toutes les années</option>'+ans.map(a=>`<option ${a===cur?'selected':''}>${a}</option>`).join('');
+  let l=arListe();
+  z.innerHTML=l.length?'<table><thead><tr><th>Réf. d\'archive</th><th>Document</th><th>Classement</th><th>Date</th><th>Site</th><th>Support et emplacement</th><th>État</th><th>Conservation</th><th></th></tr></thead><tbody>'+l.map(d=>{const e=etatDoc(d);
+    return`<tr><td class="ar-ref">${esc(d.refArchive||'—')}</td><td style="min-width:220px"><b>${esc(d.nom)}</b>${d.ref?`<div class="sub">Réf. ${esc(d.ref)}</div>`:''}${d.tags?`<div class="sub">${esc(d.tags)}</div>`:''}</td>`
+    +`<td>${d.classe?`<b>${d.classe}</b> · ${esc(AR_CLASSES[d.classe][0])}${d.sous?`<div class="sub">${esc(d.sous)}</div>`:''}`:'<span class="badge encours">À classer</span>'}</td>`
+    +`<td>${dfr(d.date)}</td><td>${esc(d.site||'—')}</td><td>${esc(d.support||'—')}${d.emplacement?`<div class="sub">${esc(d.emplacement)}</div>`:''}</td>`
+    +`<td><span class="badge ${e[2]}">${e[1]}</span>${d.expiration?`<div class="sub">${dfr(d.expiration)}</div>`:''}</td><td>${arConservation(d)||'—'}</td>`
+    +`<td style="white-space:nowrap"><button class="btn sm" onclick="openArchive('${d.id}')">${d.classe?'Modifier':'Classer'}</button> <button class="btn sm" onclick="delFiche('documents','${d.id}')">✕</button></td></tr>`;}).join('')+'</tbody></table>':'<p class="hint" style="padding:18px">Aucun document pour ces critères.</p>';
+}
+function arFiltre(k){arFiltreClasse=k;renderArchives();}
+function openArchive(id){
+  const d=id?(DB.documents||[]).find(x=>x.id===id):null;const o=d||{};
+  const dev=!o.classe&&d?arDevine(d):null;const cl=o.classe||dev||'';
+  openModal(`<h3>${d?(d.classe?'Modifier l\'archive':'Classer le document'):'Archiver un document'}</h3>
+  <div class="grid2">
+    <div class="field" style="grid-column:1/-1"><label>Document</label><input id="ar_nom" value="${esc(o.nom||'')}" placeholder="Ex : Quittance de patente 2026"></div>
+    <div class="field"><label>Classe</label><select id="ar_classe"><option value="">— choisir —</option>${Object.entries(AR_CLASSES).map(([k,v])=>`<option value="${k}" ${cl===k?'selected':''}>${k} · ${esc(v[0])}</option>`).join('')}</select>${dev?'<div class="hint">Classe proposée d\'après le nom du document.</div>':''}</div>
+    <div class="field"><label>Sous-dossier</label><input id="ar_sous" value="${esc(o.sous||'')}" placeholder="Ex : Patente 2026"></div>
+    <div class="field"><label>Référence du document</label><input id="ar_ref" value="${esc(o.ref||'')}" placeholder="N° de quittance, de bordereau…"></div>
+    <div class="field"><label>Date du document</label><input type="date" id="ar_date" value="${esc(o.date||'')}"></div>
+    <div class="field"><label>Date d'expiration (s'il y en a une)</label><input type="date" id="ar_exp" value="${esc(o.expiration||'')}"></div>
+    <div class="field"><label>Site</label><select id="ar_site"><option value="">—</option>${['Brazzaville','Pointe-Noire'].map(v=>`<option ${o.site===v?'selected':''}>${v}</option>`).join('')}</select></div>
+    <div class="field"><label>Support</label><select id="ar_support">${['Papier','Numérique','Papier + numérique'].map(v=>`<option ${(o.support||'Papier + numérique')===v?'selected':''}>${v}</option>`).join('')}</select></div>
+    <div class="field"><label>Emplacement</label><input id="ar_empl" value="${esc(o.emplacement||'')}" placeholder="Ex : Classeur B, rayon 2 · ou dossier du téléphone"></div>
+    <div class="field"><label>Mots-clés</label><input id="ar_tags" value="${esc(o.tags||'')}" placeholder="Ex : impôts, 2026, patente"></div>
+    <div class="field" style="grid-column:1/-1"><label>Observation</label><input id="ar_note" value="${esc(o.note||'')}"></div>
+  </div>
+  <div class="modal-actions"><button class="btn" onclick="closeModal()">Annuler</button><button class="btn primary" onclick="saveArchive('${id||''}')">Enregistrer</button></div>`);
+}
+function saveArchive(id){
+  const v=k=>document.getElementById('ar_'+k).value.trim();
+  if(!v('nom')){alert('Indiquez le nom du document.');return;}
+  if(!v('classe')){alert('Choisissez la classe de rangement.');return;}
+  DB.documents=DB.documents||[];
+  const d=id?DB.documents.find(x=>x.id===id):{id:uid()};
+  const ancienne=d.classe;
+  Object.assign(d,{nom:v('nom'),classe:v('classe'),sous:v('sous'),ref:v('ref'),date:v('date'),expiration:v('exp'),site:v('site'),support:v('support'),emplacement:v('empl'),tags:v('tags'),note:v('note')});
+  if(!d.dateArchivage)d.dateArchivage=ajd();
+  if(!d.refArchive||ancienne!==d.classe)d.refArchive=arNouvelleRef(d.classe,arAnnee(d)||ajd().slice(0,4));
+  if(!id)DB.documents.push(d);
+  saveDB();closeModal();renderAll();
+}
+function archClasserAuto(){
+  const l=(DB.documents||[]).filter(d=>!d.classe).map(d=>[d,arDevine(d)]).filter(x=>x[1]);
+  if(!l.length){alert('Aucun document non classé ne peut être classé automatiquement. Utilisez « Classer » sur chaque ligne.');return;}
+  if(!confirm(l.length+' document(s) vont être classés d\'après leur nom (vous pourrez corriger chaque ligne). Continuer ?'))return;
+  for(const[d,c]of l){d.classe=c;d.dateArchivage=ajd();d.refArchive=arNouvelleRef(c,arAnnee(d)||ajd().slice(0,4));if(!d.support)d.support='Papier + numérique';}
+  saveDB();renderAll();
+}
+function archLignes(){return arListe().map(d=>[d.refArchive||'',d.nom,d.classe?d.classe+' · '+AR_CLASSES[d.classe][0]:'À classer',d.sous||'',d.ref||'',d.date||'',d.expiration||'',d.site||'',d.support||'',d.emplacement||'',arConservation(d),d.tags||'']);}
+function archCSV(){
+  const en=['Référence d\'archive','Document','Classe','Sous-dossier','Référence du document','Date','Expiration','Site','Support','Emplacement','Conservation','Mots-clés'];
+  const csv='\ufeff'+[en,...archLignes()].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='GBEAG-index-archives-'+ajd()+'.csv';document.body.appendChild(a);a.click();a.remove();
+}
+function archIndex(){
+  const l=archLignes();
+  ouvrirVue(docEntete('INDEX DES ARCHIVES')+`<p>Situation au ${dfr(ajd())} · ${l.length} document(s)</p><table class="bul-paie mod"><tr><th>Réf.</th><th>Document</th><th>Classe</th><th>Date</th><th>Site</th><th>Emplacement</th><th>Conservation</th></tr>${l.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}${r[4]?'<br><small>Réf. '+esc(r[4])+'</small>':''}</td><td>${esc(r[2])}</td><td>${dfr(r[5])}</td><td>${esc(r[7])}</td><td>${esc(r[8])}${r[9]?'<br>'+esc(r[9]):''}</td><td>${esc(r[10])}</td></tr>`).join('')}</table>`);
+}
+(function(){const ra=renderAll;window.renderAll=function(){ra();try{renderArchives();}catch(e){}};})();
+</script>
+
+<style id="gbDossiers">
+.tabs-wrap{display:none!important}
+#barreDossier{position:sticky;top:0;z-index:25;display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 18px;background:var(--card);border-bottom:3px solid var(--dc,#c65a28);box-shadow:0 3px 12px rgba(22,33,31,.09)}
+#barreDossier button{font:inherit;cursor:pointer;border:0;border-radius:999px;padding:9px 16px;font-weight:700;min-height:40px}
+#barreDossier .bd-home{background:var(--dark);color:#fff}
+#barreDossier .bd-dos{background:var(--dc,#c65a28);color:#fff}
+#barreDossier .bd-cur{font-weight:700;color:var(--ink)}
+#subNav .pill.active{background:var(--dc,#c65a28)!important;border-color:var(--dc,#c65a28)!important;color:#fff!important}
+.btn-dossiers{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin:14px 0;padding:16px 20px;font:inherit;font-weight:800;font-size:18px;color:#fff;background:linear-gradient(180deg,#f4b53a,#e09a1d);border:0;border-radius:16px;cursor:pointer;box-shadow:0 5px 0 #b87a12,0 10px 16px rgba(0,0,0,.18);min-height:56px}.btn-dossiers:active{transform:translateY(3px);box-shadow:0 2px 0 #b87a12}
+.acc-titre{font-size:30px;font-weight:700;margin:4px 0 4px}
+.acc-sous{color:var(--muted);margin:0 0 22px}
+.acc-grille{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:26px 30px;padding:10px 0 20px}
+.dos{position:relative;background:none;border:0;cursor:pointer;font:inherit;color:var(--ink);text-align:center;padding:6px;border-radius:18px;transition:transform .18s ease}
+.dos:hover,.dos:focus-visible{transform:translateY(-6px) scale(1.03);outline:none}
+.dos:active{transform:scale(.97)}
+.dos svg{display:block;margin:0 auto;filter:drop-shadow(0 8px 10px rgba(0,0,0,.18))}
+.dos.g svg{width:200px}.dos.m svg{width:150px}.dos.p svg{width:115px}
+.dos b{display:block;font-size:17px;margin-top:4px}
+.dos.p b{font-size:15px}
+.dos span.d{display:block;font-size:12.5px;color:var(--muted);max-width:200px;margin:2px auto 0}
+.dos .badge{position:absolute;top:2px;right:8px;min-width:30px;height:30px;border-radius:15px;background:#c0262d;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 8px;box-shadow:0 3px 8px rgba(0,0,0,.3);border:2px solid #fff}
+.acc-legende{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;color:var(--muted);font-size:12.5px;margin-top:6px}
+.acc-legende i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+details.dash-pli{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:0 16px}
+details.dash-pli>summary{cursor:pointer;font-weight:700;padding:14px 0;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+details.dash-pli>summary::after{content:'＋';color:var(--dc,#c65a28);font-size:20px}
+details.dash-pli[open]>summary::after{content:'－'}
+details.dash-pli>summary::-webkit-details-marker{display:none}
+details.dash-pli[open]{padding-bottom:14px}
+@media(max-width:640px){
+ .acc-grille{gap:14px 10px}
+ .dos.g svg{width:150px}.dos.m svg{width:120px}.dos.p svg{width:96px}
+ .dos.g{width:48%}.dos.m{width:48%}.dos.p{width:31%}
+ .dos b{font-size:14.5px}.dos.p b{font-size:13px}
+ .dos span.d{font-size:11.5px}
+ .acc-titre{font-size:24px}
+ #barreDossier{padding:8px 10px}
+}
+@media print{#barreDossier{display:none!important}}
+</style>
+<script>
+/* ===== ACCUEIL EN DOSSIERS (v47) ===== */
+const DOSSIERS=[
+ {id:'tdb',nom:'Tableau de bord',desc:'Alertes et chiffres du jour',c:'#d94646',forme:'ouvert',t:'g',pages:['dashboard']},
+ {id:'terrain',nom:'Interventions',desc:'Chantiers, besoins, devis, achats',c:'#f08a24',forme:'ouvert',t:'g',pages:['interventions','besoins','devis','modeles','validations','clients','achats']},
+ {id:'compta',nom:'Comptabilité',desc:'Dépenses, salaires, factures, état',c:'#eeb12a',forme:'classeur',t:'g',pages:['etat','compta','paie','factures','pieces','tresorerie','vehicule','parc','marges','analyse']},
+ {id:'equipe',nom:'Personnel',desc:'Fiches, congés, avances',c:'#3d8fdb',forme:'classeur',t:'m',pages:['personnel','rh']},
+ {id:'societe',nom:'Société et archives',desc:'Fiche société, documents, archives',c:'#4fa65a',forme:'classeur',t:'m',pages:['societe','juridique','documents','archives']},
+ {id:'pilotage',nom:'Rapports et direction',desc:'Rapports, historique, direction',c:'#8b5fd0',forme:'mince',t:'m',pages:['rapports','historique','direction']},
+ {id:'messages',nom:'Messagerie',desc:'Messages internes',c:'#25b0a4',forme:'mince',t:'p',pages:['messagerie']},
+ {id:'reglages',nom:'Partage et sécurité',desc:'Sauvegarde, corbeille',c:'#7a8794',forme:'mince',t:'p',pages:['partager','corbeille']}
+];
+const NOM_PAGE=Object.assign({dashboard:'Tableau de bord',messagerie:'Messagerie',personnel:'Fiches'},SOUS_NOM);
+function dosMix(h,w,a){const n=parseInt(h.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255,f=x=>Math.round(x+(w-x)*a);const m=v=>Math.max(0,Math.min(255,v));return '#'+[r,g,b].map(x=>m(Math.round(x+(w-x)*a)).toString(16).padStart(2,'0')).join('');}
+function dosSvg(c,forme,k){
+  const cl=dosMix(c,255,.5),cd=dosMix(c,0,.32),cdd=dosMix(c,0,.5),cm=dosMix(c,255,.18);
+  const defs='<defs><linearGradient id="b'+k+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+cd+'"/><stop offset="1" stop-color="'+cdd+'"/></linearGradient><linearGradient id="f'+k+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+cl+'"/><stop offset=".55" stop-color="'+cm+'"/><stop offset="1" stop-color="'+c+'"/></linearGradient><linearGradient id="s'+k+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e6e9ee"/></linearGradient></defs>';
+  const ombre='<ellipse cx="100" cy="154" rx="78" ry="5" fill="rgba(0,0,0,.16)"/>';
+  const dos='<path d="M14 34 Q14 22 26 22 H74 Q82 22 88 30 L94 38 H172 Q186 38 186 52 V132 Q186 144 174 144 H26 Q14 144 14 132 Z" fill="url(#b'+k+')"/>';
+  if(forme==='ouvert'){
+    return '<svg viewBox="0 0 200 160" role="img" aria-hidden="true">'+defs+ombre+dos+
+     '<rect x="30" y="46" width="138" height="72" rx="4" fill="url(#s'+k+')" transform="rotate(-1.5 100 80)"/><rect x="36" y="38" width="132" height="70" rx="4" fill="#fff" opacity=".9" transform="rotate(1.5 100 80)"/>'+
+     '<path d="M24 74 Q26 62 40 62 H186 Q200 62 197 76 L181 134 Q178 148 164 148 H22 Q8 148 11 134 Z" fill="url(#f'+k+')"/>'+
+     '<path d="M26 72 Q29 65 40 65 H184" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round"/></svg>';
+  }
+  if(forme==='classeur'){
+    return '<svg viewBox="0 0 200 160" role="img" aria-hidden="true">'+defs+ombre+dos+
+     '<rect x="26" y="44" width="148" height="70" rx="5" fill="url(#s'+k+')"/><rect x="38" y="56" width="70" height="5" rx="2.5" fill="#cfd5dd"/><rect x="38" y="68" width="100" height="5" rx="2.5" fill="#dbe0e6"/>'+
+     '<rect x="12" y="64" width="176" height="82" rx="11" fill="url(#f'+k+')"/>'+
+     '<path d="M22 70 H178" stroke="#fff" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round"/><rect x="74" y="88" width="52" height="8" rx="4" fill="#fff" opacity=".28"/></svg>';
+  }
+  return '<svg viewBox="0 0 200 160" role="img" aria-hidden="true">'+defs+ombre+
+   '<path d="M20 56 Q20 46 30 46 H66 Q72 46 77 52 L82 58 H170 Q182 58 182 70 V134 Q182 146 170 146 H30 Q20 146 20 134 Z" fill="url(#b'+k+')"/>'+
+   '<rect x="16" y="76" width="168" height="70" rx="10" fill="url(#f'+k+')"/><path d="M26 82 H174" stroke="#fff" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round"/></svg>';
+}
+const ACC={dossier:null};
+function pagesVisibles(d){return d.pages.filter(p=>{try{return canSee(p);}catch(e){return false;}});}
+function dossierDe(p){return DOSSIERS.find(d=>d.pages.includes(p))||null;}
+function tuile(d,k,taille,titre,desc,onclick,badge){
+  return '<button type="button" class="dos '+taille+'" onclick="'+onclick+'" aria-label="'+esc(titre)+'">'+(badge?'<span class="badge">'+badge+'</span>':'')+dosSvg(d.c,d.forme,k)+'<b>'+esc(titre)+'</b>'+(desc?'<span class="d">'+esc(desc)+'</span>':'')+'</button>';
+}
+function ouvrirDossier(id){
+  const d=DOSSIERS.find(x=>x.id===id);if(!d)return;
+  const l=pagesVisibles(d);
+  if(l.length===1){showPage(l[0]);return;}
+  ACC.dossier=id;showPage('accueil');window.scrollTo(0,0);
+}
+function renderAccueil(){
+  const el=document.getElementById('accueilBody');if(!el||!currentUser)return;
+  let h='';
+  if(!ACC.dossier){
+    let n=0;try{n=direction()?alertes().length:0;}catch(e){}
+    h+='<div class="acc-titre">Bienvenue, '+esc(empName(currentUser.id))+'</div><p class="acc-sous">Touchez un dossier pour l’ouvrir. Plus le dossier est grand et chaud en couleur, plus il est important.</p><div class="acc-grille">';
+    DOSSIERS.forEach((d,i)=>{const l=pagesVisibles(d);if(!l.length)return;h+=tuile(d,'r'+i,d.t,d.nom,d.desc,"ouvrirDossier('"+d.id+"')",d.id==='tdb'&&n?n:0);});
+    h+='</div><div class="acc-legende"><span><i style="background:#d94646"></i>Urgent</span><span><i style="background:#f08a24"></i>Quotidien</span><span><i style="background:#eeb12a"></i>Chiffres</span><span><i style="background:#3d8fdb"></i>Équipe</span><span><i style="background:#4fa65a"></i>Société</span><span><i style="background:#8b5fd0"></i>Pilotage</span></div>';
+  }else{
+    const d=DOSSIERS.find(x=>x.id===ACC.dossier),l=pagesVisibles(d);
+    h+='<div class="acc-titre" style="color:'+dosMix(d.c,0,.25)+'">'+esc(d.nom)+'</div><p class="acc-sous">'+esc(d.desc)+'</p><div class="acc-grille">';
+    l.forEach((p,i)=>{h+=tuile(d,'s'+i,l.length>4?'p':'m',NOM_PAGE[p]||p,'',"showPage('"+p+"')",0);});
+    h+='</div>';
+  }
+  el.innerHTML=h;
+}
+function majBarreDossier(name){/* données retirées de la version équipe */}
+(function(){
+  Object.values(ROLE_PAGES).filter((v,i,a)=>a.indexOf(v)===i).forEach(l=>{if(!l.includes('accueil'))l.push('accueil');});
+  const main=document.querySelector('main');
+  const s=document.createElement('section');s.className='page';s.id='page-accueil';s.innerHTML='<div id="accueilBody"></div>';
+  main.insertBefore(s,main.firstChild);
+  const nav=document.querySelector('nav.tabs-wrap'),bar=document.createElement('div');bar.id='barreDossier';
+  nav.parentNode.insertBefore(bar,nav);
+  // tableau de bord allégé : les détails sont repliés
+  const plie=(titre,ids)=>{const els=ids.map(i=>document.getElementById(i)).filter(Boolean);if(!els.length)return;const dt=document.createElement('details');dt.className='dash-pli';dt.open=true;dt.innerHTML='<summary>'+titre+'</summary>';els[0].parentNode.insertBefore(dt,els[0]);els.forEach(e=>dt.appendChild(e));};
+  plie('Chiffres du mois',['dashStats']);
+  plie('Budget d’intervention',['dashBudget']);
+  const h3=[...document.querySelectorAll('#page-dashboard .section-title')].find(x=>/Interventions en cours/.test(x.textContent));
+  const di=document.getElementById('dashInterv');
+  if(h3&&di){const dt=document.createElement('details');dt.className='dash-pli';dt.open=true;dt.innerHTML='<summary>Interventions en cours</summary>';h3.parentNode.insertBefore(dt,h3);h3.remove();dt.appendChild(di);}
+  const pd=document.getElementById('page-dashboard');if(pd){const mk=()=>{const b=document.createElement('button');b.type='button';b.className='btn-dossiers';b.innerHTML='📁 Ouvrir les dossiers de l’entreprise';b.onclick=()=>{ACC.dossier=null;showPage('accueil');window.scrollTo(0,0);};return b;};const hd=pd.querySelector('.page-head');if(hd)hd.after(mk());else pd.insertBefore(mk(),pd.firstChild);pd.appendChild(mk());}
+  const ra=window.renderAll;window.renderAll=function(){ra();try{renderAccueil();}catch(e){}};
+})();
 </script>
 
 </body></html>
