@@ -3940,7 +3940,7 @@ traiter=function(id,action){
 
 <script>
 /* Mise à jour automatique : l'application compare sa version à celle de version.json publié avec elle */
-const GB_VERSION='52';
+const GB_VERSION='54';
 function gbBandeau(v){
   if(document.getElementById('gbMaj'))return;
   const b=document.createElement('div');b.id='gbMaj';
@@ -4282,6 +4282,7 @@ function archIndex(){
 
 <style id="gbDossiers">
 .tabs-wrap{display:none!important}
+#barreDossier{display:none!important}
 #barreDossier{position:sticky;top:0;z-index:25;display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 18px;background:var(--card);border-bottom:3px solid var(--dc,#c65a28);box-shadow:0 3px 12px rgba(22,33,31,.09)}
 #barreDossier button{font:inherit;cursor:pointer;border:0;border-radius:999px;padding:9px 16px;font-weight:700;min-height:40px}
 #barreDossier .bd-home{background:var(--dark);color:#fff}
@@ -4401,7 +4402,6 @@ function majBarreDossier(name){/* données retirées de la version équipe */}
   const h3=[...document.querySelectorAll('#page-dashboard .section-title')].find(x=>/Interventions en cours/.test(x.textContent));
   const di=document.getElementById('dashInterv');
   if(h3&&di){const dt=document.createElement('details');dt.className='dash-pli';dt.open=true;dt.innerHTML='<summary>Interventions en cours</summary>';h3.parentNode.insertBefore(dt,h3);h3.remove();dt.appendChild(di);}
-  const pd=document.getElementById('page-dashboard');if(pd){const mk=()=>{const b=document.createElement('button');b.type='button';b.className='btn-dossiers';b.innerHTML='📁 Ouvrir les dossiers de l’entreprise';b.onclick=()=>{ACC.dossier=null;showPage('accueil');window.scrollTo(0,0);};return b;};const hd=pd.querySelector('.page-head');if(hd)hd.after(mk());else pd.insertBefore(mk(),pd.firstChild);pd.appendChild(mk());}
   const lo=window.logout;window.logout=function(){lo();const f=document.getElementById('fabDossiers'),b=document.getElementById('barreDossier');if(f)f.style.display='none';if(b)b.style.display='none';};
   const ra=window.renderAll;window.renderAll=function(){ra();try{renderAccueil();}catch(e){}};
 })();
@@ -4622,6 +4622,74 @@ function cloGarde(){
   const ra=window.renderAll;window.renderAll=function(){ra();try{const c=cloEtat();if(direction()&&!c.verrouille&&c.auto!==false&&ajd()>=c.date){cloVerrouiller(false);ra();}}catch(e){console.error(e);}};
 })();
 function cloDate(){const v=document.getElementById('cloDate').value;if(!v)return;const c=cloEtat();DB.cloture=Object.assign({},c,{date:v,auto:true,verrouille:false});saveDB();renderAll();}
+</script>
+
+<script>
+/* ===== DOCUMENTS DU MOIS : bons de sortie, ordre de paiement, état (v53) ===== */
+GROUPES[1].push('docsmois');SOUS_NOM.docsmois='Documents du mois';NOM_PAGE.docsmois='Documents du mois';
+ROLE_PAGES.bureau.push('docsmois');
+DOSSIERS.find(d=>d.id==='compta').pages.splice(1,0,'docsmois');
+let DM_MOIS=monthKey();
+function dmLignes(mk){const l=lignesEtat(mk);return{charges:l.filter(x=>x.cat!=='sal'),sal:l.filter(x=>x.cat==='sal')};}
+function dmNum(mk,id,prefixe){
+  DB.etats=DB.etats||{};const e=DB.etats[mk]=DB.etats[mk]||{};e.bons=e.bons||{};
+  if(!e.bons[id]){const mx=Math.max(0,...Object.values(e.bons).map(x=>+x||0));e.bons[id]=mx+1;saveDB();}
+  return prefixe+'-'+mk+'-'+String(e.bons[id]).padStart(2,'0');
+}
+function dmBon(mk,id){
+  const x=dmLignes(mk).charges.find(l=>l.id===id);if(!x)return '';
+  const num=dmNum(mk,id,'BSF'),m=x.montant;
+  const ligne=(a,b)=>'<tr><th style="width:32%;text-align:left">'+a+'</th><td>'+b+'</td></tr>';
+  return docEntete('BON DE SORTIE DE FONDS')
+   +'<p class="et-date"><span>N° <b>'+num+'</b></span><span>Date : <b>'+dfr(ajd())+'</b></span></p>'
+   +'<table class="bul-paie mod">'
+   +ligne('Objet',esc(x.lib)+' — '+monthLabel(mk)+(x.ville?' ('+esc(x.ville)+')':''))
+   +ligne('Bénéficiaire','&nbsp;')
+   +ligne('Montant',m==null?'<i>à préciser : ______________ FCFA</i>':'<b>'+nb(m)+' FCFA</b>')
+   +ligne('Arrêté à la somme de',m==null?'&nbsp;':'<b>'+enFrancs(m)+'</b>')
+   +ligne('Mode de retrait','☐ Espèces &nbsp; ☐ Virement &nbsp; ☐ Chèque &nbsp; ☐ Mobile money')
+   +ligne('Justificatifs à joindre','☐ Facture &nbsp; ☐ Quittance / reçu &nbsp; ☐ Autre : ____________')
+   +'</table>'
+   +'<div class="bp-sig"><div><b>Le demandeur</b><small>Nom, date et signature</small></div><div><b>La caisse</b><small>Fonds remis le</small></div><div class="sig-dir"><b>La Direction</b><small>Accord, date et signature</small></div><div><b>Le bénéficiaire</b><small>Reçu le, signature</small></div></div>';
+}
+function dmOrdre(mk){
+  const s=dmLignes(mk).sal;if(!s.length)return '';
+  const num=dmNum(mk,'ordre-sal','OPS'),ref=s[0].moisRef||mk,t=somme(s.map(x=>x.montant));
+  return docEntete('ORDRE DE PAIEMENT DES SALAIRES')
+   +'<p class="et-date"><span>N° <b>'+num+'</b></span><span>Salaires de <b>'+monthLabel(ref).toLowerCase()+'</b> · Date : <b>'+dfr(ajd())+'</b></span></p>'
+   +'<table class="bul-paie mod"><tr><th>N°</th><th style="text-align:left">Employé</th><th>Net à payer (FCFA)</th><th>Mode</th><th>Reçu, signature</th></tr>'
+   +s.map((x,i)=>'<tr><td style="text-align:center">'+(i+1)+'</td><td>'+esc(x.lib.replace(/^Salaire — /,''))+'</td><td style="text-align:right"><b>'+nb(x.montant)+'</b></td><td>☐ Espèces ☐ Virement</td><td style="height:34px"></td></tr>').join('')+'</table>'
+   +'<div class="bp-net"><span>TOTAL À PAYER</span><b>'+nb(t)+' FCFA</b></div><p class="bp-lettres">Arrêté le présent ordre à la somme de : <b>'+enFrancs(t)+'</b>.</p>'
+   +'<div class="bp-sig"><div><b>Établi par</b><small>'+(currentUser?esc(empName(currentUser.id)):'')+'</small></div><div class="sig-dir"><b>La Direction</b><small>Accord, date et signature</small></div></div>';
+}
+function dmEtat(mk){moisEtat();const sel=document.getElementById('etatMonth');sel.value=mk;if(sel.value!==mk)return alert('Cet état n’est pas disponible pour ce mois.');imprimerEtat();}
+function dmImprimer(mk,quoi){
+  const SAUT='<div style="page-break-after:always;break-after:page"></div>';
+  if(quoi==='etat')return dmEtat(mk);
+  if(quoi==='ordre')return ouvrirVue(dmOrdre(mk));
+  if(quoi==='tout'){const l=[];const o=dmOrdre(mk);if(o)l.push(o);dmLignes(mk).charges.forEach(x=>l.push(dmBon(mk,x.id)));return ouvrirVue(l.join(SAUT));}
+  ouvrirVue(dmBon(mk,quoi));
+}
+function renderDocsMois(){
+  const el=document.getElementById('dmBody');if(!el||!currentUser||!canSee('docsmois'))return;
+  const mk=DM_MOIS,L=dmLignes(mk),opts=[];
+  for(let k='2026-10';k<=decaleMois(monthKey(),3);k=decaleMois(k,1))opts.push('<option value="'+k+'" '+(k===mk?'selected':'')+'>'+monthLabel(k)+'</option>');
+  const carte=(titre,sous,m,btn)=>'<div class="lc-i" style="--sc:var(--dc,#c65a28)"><div class="lc-h"><div><div class="lc-t">'+titre+'</div><div class="lc-s">'+sous+'</div></div>'+(m?'<div class="lc-m"><b>'+m+'</b></div>':'')+'</div><div class="lc-a">'+btn+'</div></div>';
+  const tc=somme(L.charges.map(x=>x.montant)),ts=somme(L.sal.map(x=>x.montant));
+  el.innerHTML='<div class="field" style="max-width:240px"><label>Mois</label><select onchange="DM_MOIS=this.value;renderDocsMois()">'+opts.join('')+'</select></div>'
+   +'<p class="hint" style="margin:10px 0">Ces documents reprennent les charges et les salaires de l’état de besoins du mois. Rien n’est à ressaisir : modifiez un montant dans « État de fin de mois », le document suit.</p>'
+   +'<button class="btn-dossiers" style="margin:6px 0 14px" onclick="dmImprimer(\''+mk+'\',\'tout\')">🖨 Imprimer tout le lot du mois</button>'
+   +'<div class="lc">'
+   +carte('État de besoins de fin de mois',monthLabel(mk),'','<button class="btn small" onclick="dmImprimer(\''+mk+'\',\'etat\')">🖶 Imprimer</button><button class="btn small" onclick="ouvrirEtat(\''+mk+'\')">✎ Modifier l’état</button>')
+   +(L.sal.length?carte('Ordre de paiement des salaires',L.sal.length+' employé(s)',fmt(ts),'<button class="btn small" onclick="dmImprimer(\''+mk+'\',\'ordre\')">🖶 Imprimer</button>'):'')
+   +L.charges.map(x=>carte('Bon de sortie : '+esc(x.lib),esc(x.ville||'')+(x.groupe?(x.ville?' · ':'')+esc(x.groupe):''),x.montant==null?'<span style="font-size:14px">à préciser</span>':fmt(x.montant),'<button class="btn small" onclick="dmImprimer(\''+mk+'\',\''+esc(x.id)+'\')">🖶 Imprimer</button>')).join('')
+   +'</div><p class="hint" style="margin-top:14px">Total des bons de sortie : '+fmt(tc)+' · Chaque document reçoit un numéro qui ne change plus (BSF pour les bons, OPS pour l’ordre de paiement).</p>';
+}
+(function(){
+  const main=document.querySelector('main'),s=document.createElement('section');s.className='page';s.id='page-docsmois';
+  s.innerHTML='<div class="page-head"><h2>Documents du mois</h2></div><div id="dmBody"></div>';main.appendChild(s);
+  const ra=window.renderAll;window.renderAll=function(){ra();try{renderDocsMois();}catch(e){console.error(e);}};
+})();
 </script>
 
 </body></html>
