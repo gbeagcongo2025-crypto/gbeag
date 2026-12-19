@@ -1410,7 +1410,7 @@ function showPage(name){
   if(currentUser&&!canSee(name))name='dashboard';
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',groupeDe(name).includes(t.dataset.page)));
   renderSousNav(name);
-  try{majBarreDossier(name);}catch(e){}
+  try{barreDossierMaj(name);}catch(e){}
   renderSignature();
   renderLiaisons();
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));
@@ -3940,7 +3940,7 @@ traiter=function(id,action){
 
 <script>
 /* Mise à jour automatique : l'application compare sa version à celle de version.json publié avec elle */
-const GB_VERSION='54';
+const GB_VERSION='55';
 function gbBandeau(v){
   if(document.getElementById('gbMaj'))return;
   const b=document.createElement('div');b.id='gbMaj';
@@ -4386,7 +4386,29 @@ function renderAccueil(){
   }
   el.innerHTML=h;
 }
-function majBarreDossier(name){/* données retirées de la version équipe */}
+function fabMaj(){
+  const f=document.getElementById('fabDossiers'),a=document.getElementById('appScreen');if(!f)return;
+  const pg=document.querySelector('.page.active'),id=pg?pg.id:'';
+  const dedans=a&&getComputedStyle(a).display!=='none'&&(typeof currentUser!=='undefined'&&currentUser);
+  f.style.display=(dedans&&!(id==='page-accueil'&&!ACC.dossier))?'flex':'none';
+}
+function barreDossierMaj(name){
+  const b=document.getElementById('barreDossier');if(!b)return;
+  const fab=document.getElementById('fabDossiers');if(fab)fab.style.display=(currentUser&&!(name==='accueil'&&!ACC.dossier))?'flex':'none';
+  const d=name==='accueil'?(ACC.dossier?DOSSIERS.find(x=>x.id===ACC.dossier):null):dossierDe(name);
+  document.documentElement.style.setProperty('--dc',d?d.c:'#c65a28');
+  if(!currentUser){b.style.display='none';return;}
+  b.style.display='flex';
+  let h='<button type="button" class="bd-home" onclick="ACC.dossier=null;showPage(\'accueil\');window.scrollTo(0,0)">📁 Dossiers</button>';
+  if(name==='accueil'){
+    h=ACC.dossier?h+'<span class="bd-cur">› '+esc(d.nom)+'</span>':'';
+    b.style.display=ACC.dossier?'flex':'none';
+  }else if(d){
+    const multi=pagesVisibles(d).length>1;
+    h+=multi?'<button type="button" class="bd-dos" onclick="ouvrirDossier(\''+d.id+'\')">📁 '+esc(d.nom)+'</button>':'<span class="bd-cur">› '+esc(d.nom)+'</span>';
+  }
+  b.innerHTML=h;
+}
 (function(){
   Object.values(ROLE_PAGES).filter((v,i,a)=>a.indexOf(v)===i).forEach(l=>{if(!l.includes('accueil'))l.push('accueil');});
   const main=document.querySelector('main');
@@ -4403,7 +4425,8 @@ function majBarreDossier(name){/* données retirées de la version équipe */}
   const di=document.getElementById('dashInterv');
   if(h3&&di){const dt=document.createElement('details');dt.className='dash-pli';dt.open=true;dt.innerHTML='<summary>Interventions en cours</summary>';h3.parentNode.insertBefore(dt,h3);h3.remove();dt.appendChild(di);}
   const lo=window.logout;window.logout=function(){lo();const f=document.getElementById('fabDossiers'),b=document.getElementById('barreDossier');if(f)f.style.display='none';if(b)b.style.display='none';};
-  const ra=window.renderAll;window.renderAll=function(){ra();try{renderAccueil();}catch(e){}};
+  const ra=window.renderAll;window.renderAll=function(){ra();try{renderAccueil();fabMaj();}catch(e){}};
+  setInterval(()=>{try{fabMaj();}catch(e){}},700);
 })();
 </script>
 
