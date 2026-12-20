@@ -106,7 +106,7 @@ table.bul-paie tr.total td{font-weight:bold;background:#f3ead9}
 .cv-title{font-family:'Oswald',sans-serif;font-size:6.2mm;font-weight:700;letter-spacing:.3mm;line-height:1;color:#1c1c1c}
 .cv-sub{font-size:2.6mm;color:#4d493e;margin-top:.8mm;font-weight:600}
 .cv-tag{font-size:2.4mm;font-style:italic;color:#1db31d;font-weight:700;margin-top:.6mm}
-.cv-person{border-left:1mm solid #f07223;padding-left:2.5mm;line-height:1.35}
+.cv-pw{display:flex;justify-content:space-between;align-items:center;gap:3mm}.cv-ph{width:13mm;height:16.5mm;object-fit:cover;border-radius:1.2mm;border:.3mm solid #d9d3c0;flex:none}.cv-person{border-left:1mm solid #f07223;padding-left:2.5mm;line-height:1.35}
 .cv-person b{font-family:'Oswald',sans-serif;font-size:3.8mm;display:block;color:#1c1c1c}
 .cv-person span{color:#f07223;font-size:2.9mm;font-weight:700;display:block}
 .cv-person i{font-style:normal;font-size:2.7mm;color:#5c574a;display:block}
@@ -1114,6 +1114,7 @@ function renderAnalyse(){
   const bloc=(titre,corps,note)=>`<h3 class="an-t">${titre}</h3>${corps}${note?`<p class="hint">${note}</p>`:''}`;
   const tuile=(t,v,h)=>`<div class="card tuile"><h3>${t}</h3><div class="money">${fmt(v)}</div><p class="hint">${h}</p></div>`;
   const totCnss=somme(D.cnss.map(r=>r.total));
+  const cnssPaye=somme(DB.compta.filter(o=>o.type==='depense'&&catDe(o)==='cnss'&&(o.date||'').startsWith(AN)).map(o=>o.montant));
   const SIT={paye:'✔ Payé',reclame:'⚠ Réclamé, paiement non prouvé',verifier:'? À vérifier',prevoir:'○ Pas encore payé',absent:'✖ Écriture introuvable'};
   const cats=Object.keys(CATS);
   // banque, sous-compte, interventions, véhicule, échéances
@@ -1140,7 +1141,6 @@ function renderAnalyse(){
     ['Salaires non pointés payés',D.salImpayes,'Dû selon la paie','Payer, ou cocher si déjà payé'],
     ['Chauffeur non pointé',D.chImpaye,'Prestation','Payer, ou cocher si déjà payé'],
     ['Loyers sans reçu',D.loyerImpaye,'Dû selon le bail','Payer ou joindre le reçu'],
-    ['CNSS depuis juillet',totCnss,'Estimation','Déclarer et demander la quittance'],
     ['Taxe sur les salaires depuis juillet',n(tusF)+' ou '+n(tusG),'Estimation, taux à confirmer','Demander le taux aux impôts'],
     ['Avis de mise en recouvrement',D.fiscDe('reclame'),'Réclamé','Joindre la quittance ou régulariser'],
     ['Pénalités et taxe régionale',D.fiscDe('verifier'),'Paiement non prouvé','Chercher les quittances'],
@@ -1153,7 +1153,7 @@ function renderAnalyse(){
    ${tuile('Sorties enregistrées '+AN,D.annee.total,'Salaires pointés et dépenses saisies')}
    ${tuile('Salaires non pointés',D.salImpayes,D.chauffeur?'Mois en cours compris, sans le chauffeur':'Mois en cours compris, chauffeur inclus')}
    ${tuile('Réclamé par les impôts',D.fiscDe('reclame'),'À payer ou à justifier')}
-   ${tuile('CNSS estimée',totCnss,'Depuis juillet, sans la taxe sur les salaires')}
+   ${tuile('CNSS payée '+AN,cnssPaye,'Quatre trimestres, 3 salariés, selon la direction')}
   </div>`
   +bloc('À régler ou à justifier',tab(['Poste','Montant','Nature et action'],aFaire.map(l=>[l[0],l[1],`<b>${l[2]}</b><br>${l[3]}`]),null),'Ces montants sont de natures différentes : ne pas les additionner.')
   +bloc('1. Sorties par mois et par nature (FCFA)',tab(['Mois',...cats.map(k=>CATS[k][0]),'Total'],
@@ -1219,8 +1219,8 @@ function paiementsImpots(annee){
   const mot=/imp[oô]ts?\b|patente|\btol\b|\btaxe|tr[ée]sor public|\btva\b|\birpp\b|\bits\b|\btus\b|dgid|\bamr\b|enregistrement.*bail|bail.*enregistrement/i;
   const vise=o=>IMPOTS_RECUS[o.id]||(mot.test(o.lib||'')&&!/assurance/i.test(o.lib||''));
   const recus=dep.filter(o=>IMPOTS_RECUS[o.id]);
-  const meles=dep.filter(o=>!IMPOTS_RECUS[o.id]&&vise(o)&&/cnss/i.test(o.lib||''));
-  const saisis=dep.filter(o=>!IMPOTS_RECUS[o.id]&&vise(o)&&!/cnss/i.test(o.lib||''));
+  const meles=dep.filter(o=>!IMPOTS_RECUS[o.id]&&vise(o)&&/cnss/i.test(o.lib||'')&&/imp[oô]t/i.test(o.lib||''));
+  const saisis=dep.filter(o=>!IMPOTS_RECUS[o.id]&&vise(o)&&!(/cnss/i.test(o.lib||'')&&/imp[oô]t/i.test(o.lib||'')));
   const carnet=(DB.vehiculeEntretiens||[]).filter(v=>(v.date||'').startsWith(annee)&&/taxe|vignette/i.test(v.lib||''));
   const t=l=>somme(l.map(o=>+o.montant));
   return{recus,saisis,meles,carnet,totalRecus:t(recus),totalSaisis:t(saisis)};
@@ -1833,7 +1833,8 @@ function closeBulletin(){
 const CATS={
   sal:['Salaires','#2a78d6'],
   interv:['Interventions','#eb6834'],
-  fisc:['CNSS, impôts, assurance','#4a3aa7'],
+  fisc:['Impôts, taxes et assurance','#4a3aa7'],
+  cnss:['CNSS (cotisations sociales)','#0e8f8f'],
   veh:['Carburant et véhicule','#1baf7a'],
   bureau:['Loyer, internet, électricité','#eda100'],
   autre:['Prestations, mission, autres','#e87ba4']
@@ -1844,6 +1845,7 @@ function catDe(o){
   if(/salaire/.test(l))return 'sal';
   if(/^(mat[ée]riel|main-d.(œ|oe)uvre|intervention)/.test(l))return 'interv';
   if(/carburant|v[ée]hicule|essence|gasoil|vidange|pneu|roulage/.test(l))return 'veh';
+  if(/cnss/.test(l)&&!/imp[oô]t/.test(l))return 'cnss';
   if(/cnss|imp[oô]t|patente|assurance|taxe/.test(l))return 'fisc';
   if(/loyer|internet|[ée]lectricit/.test(l))return 'bureau';
   return 'autre';
@@ -2696,14 +2698,14 @@ function openCarteModal(){
 }
 function carteVisite(empId){
   const p=empId?DB.personnel.find(x=>x.id===empId):null;
-  const card=`<div class="cv-card">
-    <div class="cv-top"><div class="cv-logo">${logoSVG(60)}</div><div>
+  const card=`<div class="cv-card cv2">
+    <div class="cv2-top"><div class="cv-logo">${logoSVG(60)}</div><div class="cv2-id">
       <div class="cv-title">GBEAG</div>
       <div class="cv-sub">Groupe de Bâtiment, Équipement, Aménagement Général</div>
-      <div class="cv-tag">« ${ENT.slogan} »</div>
-    </div></div>
-    ${p?`<div class="cv-person"><b>${esc(p.nom)} ${esc(p.prenom||'')}</b><span>${esc(p.poste)}</span>${p.tel?'<i>Tél. '+esc(p.tel)+'</i>':''}${p.email?'<i>'+esc(p.email)+'</i>':''}</div>`:''}
-    <div class="cv-contact"><b>BZV :</b> 04, Rue de Reims, Poto-Poto · ${ENT.telBZV}<br><b>PNR :</b> Rond-Point Guenin, Z.I. · 06 772 60 72 / 05 015 00 78<br>${ENT.email}<div class="cv-rccm">RCCM ${ENT.rccm} · ${ENT.activites}</div></div>
+      <div class="cv-tag">« ${ENT.slogan} »</div></div></div>
+    <div class="cv2-bar"></div>
+    ${p?`<div class="cv2-pw"><div class="cv-person"><b>${esc(p.nom)} ${esc(p.prenom||'')}</b><span>${esc(p.poste)}</span>${p.tel?'<i>Tél. '+esc(p.tel)+'</i>':''}${p.email?'<i>'+esc(p.email)+'</i>':''}</div></div>`:''}
+    <div class="cv-contact"><div><b>BZV</b> 04, Rue de Reims, Poto-Poto · ${ENT.telBZV}</div><div><b>PNR</b> Rond-Point Guenin, Z.I. · 06 772 60 72 / 05 015 00 78</div><div>${ENT.email}</div>${p?'':`<div class="cv-rccm">RCCM ${ENT.rccm} · ${ENT.activites}</div>`}</div>
   </div>`;
   document.getElementById('bulletinView').innerHTML=`
   <div class="bul-toolbar">
@@ -3124,6 +3126,7 @@ function renderVehicule(){
   document.getElementById('tblVeh').innerHTML=l.length?'<table><thead><tr><th>Date</th><th>Dépense</th><th>Montant</th><th>Observation</th><th></th></tr></thead><tbody>'+l.map(x=>`<tr><td>${esc(dfr(x.date))}</td><td><b>${esc(x.lib)}</b></td><td class="money">${x.montant==null||x.montant===''?'Non précisé':fmt(x.montant)}</td><td>${esc(x.note)}</td>${actionsFiche('vehicule',x.id)}</tr>`).join('')+'</tbody></table>':'<div class="empty">Aucune dépense enregistrée.</div>';
 }
 function etatDoc(d){
+  if(d.regularise)return[2,'Régularisé','terminee'];
   if(!d.expiration)return[3,'Sans échéance','recue'];
   const j=Math.round((new Date(d.expiration)-new Date(ajd()))/864e5);
   if(j<0)return[0,'Échu','echu'];
@@ -3940,7 +3943,7 @@ traiter=function(id,action){
 
 <script>
 /* Mise à jour automatique : l'application compare sa version à celle de version.json publié avec elle */
-const GB_VERSION='55';
+const GB_VERSION='59';
 function gbBandeau(v){
   if(document.getElementById('gbMaj'))return;
   const b=document.createElement('div');b.id='gbMaj';
@@ -4108,7 +4111,7 @@ window.renderAlertes=function(){ren();try{const z=document.getElementById('zoneA
 .bg-top b{font-family:'Oswald',sans-serif;font-size:4.6mm;letter-spacing:.3mm;line-height:1;display:block}
 .bg-top span{font-size:1.9mm;line-height:1.25;color:#e8e4d8;display:block;margin-top:.6mm}
 .bg-bar{height:1.6mm;background:linear-gradient(90deg,#f07223 0 50%,#1db31d 50% 100%)}
-.bg-photo{width:24mm;height:28mm;margin:4mm auto 2.5mm;border:.3mm dashed #b9b19a;border-radius:2mm;display:flex;align-items:center;justify-content:center;font-family:'Oswald',sans-serif;font-size:9mm;color:#c8c1ab;background:#f6f2e6}
+.bg-photo.ok{border:.3mm solid #b9b19a;background:#fff;overflow:hidden;padding:0}.bg-photo img{width:100%;height:100%;object-fit:cover;display:block}.bg-photo{width:24mm;height:28mm;margin:4mm auto 2.5mm;border:.3mm dashed #b9b19a;border-radius:2mm;display:flex;align-items:center;justify-content:center;font-family:'Oswald',sans-serif;font-size:9mm;color:#c8c1ab;background:#f6f2e6}
 .bg-nom{font-family:'Oswald',sans-serif;font-size:4.5mm;text-align:center;line-height:1.15;padding:0 3mm;text-transform:uppercase}
 .bg-poste{text-align:center;color:#f07223;font-weight:700;font-size:3mm;margin-top:1mm;padding:0 3mm;line-height:1.2}
 .bg-site{margin:auto 3.5mm 3.5mm;display:flex;justify-content:space-between;align-items:center;font-size:2.4mm}
@@ -4131,6 +4134,7 @@ function openBadgeModal(){
     <option value="@Brazzaville">Personnel de Brazzaville</option>
     ${DB.personnel.filter(p=>p.statut!=='Inactif').map(p=>`<option value="${p.id}">${esc(p.nom)} ${esc(p.prenom||'')} — ${esc(p.poste||'')}</option>`).join('')}
   </select></div>
+  <div class="field"><label>Photo d'identité (pour la personne choisie ci-dessus)</label><input type="file" id="bg_photo" accept="image/*" onchange="bgPhotoSet(this)"><div class="hint" id="bg_photo_msg">Choisissez d'abord une personne précise, puis une photo : elle est réduite et enregistrée sur sa fiche.</div></div>
   <div class="modal-actions"><button class="btn" onclick="closeModal()">Annuler</button><button class="btn primary" onclick="const v=document.getElementById('bg_sel').value;closeModal();badgesService(v)">Afficher les badges</button></div>`);
 }
 function badgesService(sel){
@@ -4140,7 +4144,7 @@ function badgesService(sel){
   const ini=p=>((p.prenom||'').charAt(0)+(p.nom||'').charAt(0)).toUpperCase();
   const recto=p=>{const site=p.affectation||'Pointe-Noire',n=actifs.indexOf(p)+1;
     return `<div class="bg"><div class="bg-top"><div class="lg">${logoSVG(40)}</div><div><b>GBEAG</b><span>Groupe de Bâtiment, Équipement, Aménagement Général</span></div></div><div class="bg-bar"></div>
-    <div class="bg-photo">${esc(ini(p))}</div>
+    <div class="bg-photo${p.photo?' ok':''}">${p.photo?'<img src="'+p.photo+'" alt="">':esc(ini(p))}</div>
     <div class="bg-nom">${esc(p.nom||'')}<br>${esc(p.prenom||'')}</div>
     <div class="bg-poste">${esc(p.poste||'')}</div>
     <div class="bg-site"><span class="st">${esc(site)}</span><i>N° ${String(n).padStart(3,'0')}${lienDe(p)==='prestataire'?' · Prestataire':''}</i></div></div>`;};
@@ -4332,7 +4336,7 @@ const DOSSIERS=[
  {id:'equipe',nom:'Personnel',desc:'Fiches, congés, avances',c:'#3d8fdb',forme:'classeur',t:'m',pages:['personnel','rh']},
  {id:'societe',nom:'Société et archives',desc:'Fiche société, documents, archives',c:'#4fa65a',forme:'classeur',t:'m',pages:['societe','juridique','documents','archives']},
  {id:'pilotage',nom:'Rapports et direction',desc:'Rapports, historique, direction',c:'#8b5fd0',forme:'mince',t:'m',pages:['rapports','historique','direction']},
- {id:'messages',nom:'Messagerie',desc:'Messages internes',c:'#25b0a4',forme:'mince',t:'p',pages:['messagerie']},
+ {id:'messages',nom:'Messagerie',desc:'Messages internes',c:'#e3a02e',forme:'enveloppe',t:'p',pages:['messagerie']},
  {id:'reglages',nom:'Partage et sécurité',desc:'Sauvegarde, corbeille',c:'#7a8794',forme:'mince',t:'p',pages:['partager','corbeille']}
 ];
 const NOM_PAGE=Object.assign({dashboard:'Tableau de bord',messagerie:'Messagerie',personnel:'Fiches'},SOUS_NOM);
@@ -4342,6 +4346,20 @@ function dosSvg(c,forme,k){
   const defs='<defs><linearGradient id="b'+k+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+cd+'"/><stop offset="1" stop-color="'+cdd+'"/></linearGradient><linearGradient id="f'+k+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+cl+'"/><stop offset=".55" stop-color="'+cm+'"/><stop offset="1" stop-color="'+c+'"/></linearGradient><linearGradient id="s'+k+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e6e9ee"/></linearGradient></defs>';
   const ombre='<ellipse cx="100" cy="154" rx="78" ry="5" fill="rgba(0,0,0,.16)"/>';
   const dos='<path d="M14 34 Q14 22 26 22 H74 Q82 22 88 30 L94 38 H172 Q186 38 186 52 V132 Q186 144 174 144 H26 Q14 144 14 132 Z" fill="url(#b'+k+')"/>';
+  if(forme==='enveloppe'){
+    const bt=(x,y)=>'<circle cx="'+x+'" cy="'+(y+2.5)+'" r="9" fill="#7d1414"/><circle cx="'+x+'" cy="'+y+'" r="9" fill="url(#r'+k+')"/><ellipse cx="'+(x-2.8)+'" cy="'+(y-3.2)+'" rx="3.4" ry="2.2" fill="#fff" opacity=".55"/>';
+    return '<svg viewBox="0 0 200 160" role="img" aria-hidden="true">'+defs+'<defs><linearGradient id="s2'+k+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+cl+'"/><stop offset="1" stop-color="'+cm+'"/></linearGradient><radialGradient id="r'+k+'" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#ff7a6e"/><stop offset=".55" stop-color="#e02a2a"/><stop offset="1" stop-color="#a11515"/></radialGradient></defs>'+
+     '<ellipse cx="100" cy="154" rx="56" ry="5" fill="rgba(0,0,0,.2)"/>'+
+     '<path d="M142 14 L152 20 V144 L142 150 Z" fill="'+cdd+'"/><path d="M58 150 H142 L152 144 H66 Z" fill="'+cdd+'"/>'+
+     '<rect x="54" y="8" width="88" height="142" rx="7" fill="url(#f'+k+')"/>'+
+     '<path d="M54 15 Q54 8 61 8 H135 Q142 8 142 15 V60 L98 86 L54 60 Z" fill="url(#s2'+k+')"/>'+
+     '<path d="M54 60 L98 86 L142 60" fill="none" stroke="'+cdd+'" stroke-opacity=".45" stroke-width="2.2" stroke-linejoin="round"/>'+
+     '<path d="M54 63 L98 89 L142 63" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.6"/>'+
+     '<path d="M66 124 L76 112 H120 L130 124 V138 H66 Z" fill="'+cm+'" stroke="'+cdd+'" stroke-opacity=".4" stroke-width="1.6" stroke-linejoin="round"/>'+
+     '<rect x="93" y="82" width="10" height="46" rx="2" fill="#f6ecc9"/><rect x="93" y="82" width="4" height="46" rx="2" fill="#fff" opacity=".45"/>'+
+     bt(98,84)+bt(98,128)+
+     '<path d="M60 12 H134" stroke="#fff" stroke-opacity=".6" stroke-width="2.5" stroke-linecap="round"/></svg>';
+  }
   if(forme==='ouvert'){
     return '<svg viewBox="0 0 200 160" role="img" aria-hidden="true">'+defs+ombre+dos+
      '<rect x="30" y="46" width="138" height="72" rx="4" fill="url(#s'+k+')" transform="rotate(-1.5 100 80)"/><rect x="36" y="38" width="132" height="70" rx="4" fill="#fff" opacity=".9" transform="rotate(1.5 100 80)"/>'+
@@ -4553,13 +4571,17 @@ function cabDonnees(an){
   for(const mk of Object.keys(DB.paie||{}).filter(k=>k.startsWith(an))){for(const[id,e]of Object.entries(DB.paie[mk])){if(!e.paye)continue;const p=DB.personnel.find(x=>x.id===id);if(!p)continue;const net=calcPaie(p,paieEntry(mk,id),mk).net;(emp[id]=emp[id]||{nom:empName(id),n:0,total:0});emp[id].n++;emp[id].total+=net;}}
   const ops=(DB.compta||[]).filter(o=>o.type==='depense'&&(o.date||'').startsWith(an)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   const sansDate=ops.filter(o=>o.sansDate);
-  const docs=(DB.documents||[]).filter(d=>d.expiration).map(d=>({nom:d.nom,exp:d.expiration,echu:d.expiration<ajd()}));
+  const docs=(DB.documents||[]).filter(d=>d.expiration).map(d=>({nom:d.nom,exp:d.expiration,reg:!!d.regularise,echu:d.expiration<ajd()}));
   const points=[];
   const np=moisNonPayes(an);if(np.length)points.push('Salaires non enregistrés comme payés : '+np.join(', ')+'.');
   if(sansDate.length)points.push(sansDate.length+' dépense(s) sans date de paiement connue, pour '+fmt(somme(sansDate.map(o=>o.montant)))+' : comptées dans l’année mais pas dans un mois.');
-  const echus=docs.filter(d=>d.echu);if(echus.length)points.push(echus.length+' document(s) officiel(s) échu(s) : '+echus.map(d=>d.nom).join(' ; ')+'.');
+  const echus=docs.filter(d=>d.echu&&!d.reg);if(echus.length)points.push(echus.length+' document(s) officiel(s) échu(s) : '+echus.map(d=>d.nom).join(' ; ')+'.');
   const nonCat=ops.filter(o=>catDe(o)==='autre');if(nonCat.length)points.push(nonCat.length+' dépense(s) classée(s) « Prestations, mission, autres » : à vérifier avec le cabinet.');
-  return{Y,mois,sans,ts,emp:Object.values(emp),ops,sansDate,docs,points};
+  const dette=ops.filter(o=>o.detteAnterieure);if(dette.length)points.push('Dette de l’exercice '+dette[0].detteAnterieure+' payée en '+an+' : '+fmt(somme(dette.map(o=>o.montant)))+' (pénalités / impôts). Comptée en '+an+' car payée en '+an+'. À reclasser si le cabinet la rattache à '+dette[0].detteAnterieure+'.');
+  const reg=(DB.documents||[]).filter(d=>d.regularise);if(reg.length)points.push(reg.length+' document(s) échu(s) déclaré(s) régularisé(s) : '+reg.map(d=>d.nom).join(' ; ')+'. Joindre les nouvelles attestations dès réception.');
+  const cn=ops.filter(o=>catDe(o)==='cnss');if(cn.length)points.push('CNSS : '+fmt(somme(cn.map(o=>o.montant)))+' payés en '+an+' pour les 3 salariés (quatre trimestres), distincts des impôts.');
+  const bail=ops.filter(o=>o.date>='2026-07-01'||o.sansDate).filter(o=>/loyer|[ée]lectricit|eec/i.test(o.lib||'')&&!/caution/i.test(o.lib||''));
+  return{Y,mois,sans,ts,emp:Object.values(emp),ops,sansDate,docs,points,bail};
 }
 function renderCabinet(){
   const el=document.getElementById('cabBody');if(!el||!currentUser||!canSee('cabinet'))return;
@@ -4578,11 +4600,11 @@ function cabDossier(){
   const mois='<table class="bul-paie mod">'+th(['Mois',...K.map(k=>CATS[k][1]&&CATS[k][0]),'Total'])+D.mois.filter(m=>m.total).map(m=>td([m.nom,...K.map(k=>m.t[k]?nbd(m.t[k]):'—'),'<b>'+nbd(m.total)+'</b>'],1)).join('')+(D.ts?td(['Sans date de paiement',...K.map(k=>D.sans[k]?nbd(D.sans[k]):'—'),'<b>'+nbd(D.ts)+'</b>'],1):'')+td(['<b>Total '+an+'</b>',...K.map(k=>'<b>'+nbd(D.Y.t[k])+'</b>'),'<b>'+nbd(D.Y.total)+'</b>'],1)+'</table>';
   const sal='<table class="bul-paie mod">'+th(['Employé','Mois payés','Net payé'])+D.emp.map(e=>td([esc(e.nom),e.n,fmt(e.total)],1)).join('')+td(['<b>Total</b>','',fmt(D.Y.t.sal)],1)+'</table>';
   const det='<table class="bul-paie mod">'+th(['Date','Libellé','Catégorie','Montant'])+D.ops.map(o=>td([o.sansDate?'sans date':esc(dfr(o.date)),esc(o.lib||''),CATS[catDe(o)][0],fmt(o.montant)],0)).join('')+'</table>';
-  const doc='<table class="bul-paie mod">'+th(['Document','Échéance','État'])+D.docs.map(d=>td([esc(d.nom),esc(dfr(d.exp)),d.echu?'Échu':'Valide'],0)).join('')+'</table>';
+  const doc='<table class="bul-paie mod">'+th(['Document','Échéance','État'])+D.docs.map(d=>td([esc(d.nom),esc(dfr(d.exp)),d.reg?'Régularisé le '+dfr((DB.documents.find(x=>x.nom===d.nom)||{}).regulariseLe||''):d.echu?'Échu':'Valide'],0)).join('')+'</table>';
   ouvrirVue(docEntete('DOSSIER POUR LE CABINET COMPTABLE — EXERCICE '+an)+'<p>Édité le '+dfr(ajd())+'. Sorties d’argent uniquement. Document établi d’après les données de l’application, à faire valider par le cabinet.</p>'
    +'<h4 style="margin:18px 0 6px">1. Récapitulatif par catégorie</h4>'+rec+'<h4 style="margin:18px 0 6px">2. Mois par mois</h4>'+mois+'<h4 style="margin:18px 0 6px">3. Salaires payés par employé</h4>'+sal
    +'<h4 style="margin:18px 0 6px">4. Détail des dépenses (hors salaires)</h4>'+det+'<h4 style="margin:18px 0 6px">5. Documents officiels</h4>'+doc
-   +'<h4 style="margin:18px 0 6px">6. Points à vérifier</h4>'+(D.points.length?'<ul>'+D.points.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>':'<p>Aucun point en suspens détecté.</p>'));
+   +'<h4 style="margin:18px 0 6px">6. Bail de Pointe-Noire : loyers et électricité depuis le 01/07/2026</h4><table class="bul-paie mod">'+th(['Date','Libellé','Montant'])+D.bail.map(o=>td([o.sansDate?'sans date':esc(dfr(o.date)),esc(o.lib||''),fmt(o.montant)],0)).join('')+td(['','<b>Total</b>','<b>'+fmt(somme(D.bail.map(o=>o.montant)))+'</b>'],1)+'</table><p class="hint">Loyer 250 000 par mois, payable le 30, début du paiement le 01/07/2026. Caution de 500 000 versée le 09/06/2026, remboursable, comptée à part.</p>'+'<h4 style="margin:18px 0 6px">7. Points à vérifier</h4>'+(D.points.length?'<ul>'+D.points.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>':'<p>Aucun point en suspens détecté.</p>'));
 }
 function cabCSV(){
   const an=CAB_AN,D=cabDonnees(an);
@@ -4714,5 +4736,40 @@ function renderDocsMois(){
   const ra=window.renderAll;window.renderAll=function(){ra();try{renderDocsMois();}catch(e){console.error(e);}};
 })();
 </script>
+
+<script>
+/* ===== v56 : photo des badges ===== */
+function bgPhotoSet(inp){
+  const m=document.getElementById('bg_photo_msg'),sel=document.getElementById('bg_sel').value,f=inp.files&&inp.files[0];
+  const p=DB.personnel.find(x=>x.id===sel);
+  if(!p){m.textContent='Choisissez d\'abord une personne précise dans la liste ci-dessus.';inp.value='';return;}
+  if(!f)return;
+  const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
+    const W=200,H=260,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+    const k=Math.max(W/im.width,H/im.height),w=im.width*k,h=im.height*k;x.drawImage(im,(W-w)/2,(H-h)/2,w,h);
+    p.photo=c.toDataURL('image/jpeg',0.72);saveDB();m.textContent='Photo enregistrée pour '+p.nom+' '+(p.prenom||'')+'.';};im.src=r.result;};
+  r.readAsDataURL(f);
+}
+</script>
+
+<style id="gbCarte2">
+.cv2{padding:3.6mm 5mm 4.2mm;justify-content:flex-start;gap:1.6mm}
+.cv2-top{display:flex;gap:3mm;align-items:center}
+.cv2 .cv-logo{width:13mm;height:13mm;flex:none}
+.cv2 .cv-logo svg{width:100%;height:100%;display:block}
+.cv2 .cv-title{font-size:5.4mm}
+.cv2 .cv-sub{font-size:2.15mm;white-space:nowrap;margin-top:.5mm}
+.cv2 .cv-tag{font-size:2.15mm;margin-top:.4mm}
+.cv2-bar{height:.55mm;background:#f07223;border-radius:1mm;flex:none}
+.cv2-pw{display:flex;justify-content:space-between;align-items:center;gap:3mm}
+.cv2 .cv-person{line-height:1.22;flex:1;min-width:0}
+.cv2 .cv-person b{font-size:3.5mm}
+.cv2 .cv-person span{font-size:2.6mm}
+.cv2 .cv-person i{font-size:2.4mm}
+.cv2 .cv-ph{width:13mm;height:16.5mm;object-fit:cover;border-radius:1.2mm;border:.3mm solid #d9d3c0;flex:none}
+.cv2 .cv-contact{font-size:2.3mm;line-height:1.4;margin-top:auto}
+.cv2 .cv-contact b{color:#f07223;display:inline-block;width:6mm}
+.cv2 .cv-rccm{font-size:1.9mm;margin-top:.6mm}
+</style>
 
 </body></html>
